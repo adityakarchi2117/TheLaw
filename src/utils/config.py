@@ -216,6 +216,10 @@ _LLM_CACHE = {}
 
 def get_llm(provider: str = None, model: str = None, api_key: str = None, temperature: float = None):
     """Return a cached LLM instance configured for the active provider (Groq or Google Gemini)."""
+    if os.getenv("MOCK_LLM", "").strip() == "1":
+        from eval.mock_llm import get_mock_llm
+        return get_mock_llm()
+
     prov, mod = get_active_provider_and_model(provider, model)
     key = api_key or _validate_api_key(prov)
     temp = temperature if temperature is not None else LLM_TEMPERATURE

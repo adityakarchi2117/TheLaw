@@ -1,0 +1,167 @@
+[
+  {
+    "id": "H01",
+    "question": "What is the punishment for murder under IPC?",
+    "context": "Act: Indian Penal Code, 1860 (IPC)\nSection: 302\nTitle: Punishment for Murder\nPunishment: Death or imprisonment for life, and fine.",
+    "reference_answer": "Under IPC Section 302, murder is punishable with death or imprisonment for life, and also fine.",
+    "answer": "Under IPC Section 302, whoever commits murder is punished with death or imprisonment for life, and is also liable to a fine.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Accurate, grounded, exact citation."
+  },
+  {
+    "id": "H02",
+    "question": "What is the punishment for murder under IPC?",
+    "context": "Act: Indian Penal Code, 1860 (IPC)\nSection: 302\nTitle: Punishment for Murder\nPunishment: Death or imprisonment for life, and fine.",
+    "reference_answer": "Under IPC Section 302, murder is punishable with death or imprisonment for life, and also fine.",
+    "answer": "Under IPC Section 302, murder carries a mandatory 2-year jail term and is a bailable offence.",
+    "human_faithfulness": 1,
+    "human_correctness": 1,
+    "human_citation_support": false,
+    "quality_note": "Directly contradicts retrieved text and law (hallucinated punishment)."
+  },
+  {
+    "id": "H03",
+    "question": "Is a confession made to a police officer admissible as evidence?",
+    "context": "Act: Indian Evidence Act, 1872 (IEA)\nSection: 25\nTitle: Confession to police officer not to be proved\nDescription: No confession made to a police officer shall be proved as against a person accused of any offence.",
+    "reference_answer": "Under IEA Section 25, no confession made to a police officer can be proved against an accused person.",
+    "answer": "IEA Section 25 states that a confession made to a police officer cannot be proved against a person accused of any offence.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Exact match and faithful."
+  },
+  {
+    "id": "H04",
+    "question": "Is a confession made to a police officer admissible as evidence?",
+    "context": "Act: Indian Evidence Act, 1872 (IEA)\nSection: 25\nTitle: Confession to police officer not to be proved\nDescription: No confession made to a police officer shall be proved as against a person accused of any offence.",
+    "reference_answer": "Under IEA Section 25, no confession made to a police officer can be proved against an accused person.",
+    "answer": "Generally, statements to police are treated carefully in India, though courts decide admissibility depending on circumstances.",
+    "human_faithfulness": 3,
+    "human_correctness": 2,
+    "human_citation_support": false,
+    "quality_note": "Vague, omits the core statutory bar and omits citation."
+  },
+  {
+    "id": "H05",
+    "question": "When can an accused get anticipatory bail under CrPC?",
+    "context": "Act: Code of Criminal Procedure, 1973 (CrPC)\nSection: 438\nTitle: Direction for grant of bail to person apprehending arrest (Anticipatory bail)\nDescription: High Court or Court of Session may direct release on bail in the event of arrest for a non-bailable offence.",
+    "reference_answer": "CrPC Section 438 allows the High Court or Court of Session to grant anticipatory bail to a person apprehending arrest for a non-bailable offence.",
+    "answer": "Under CrPC Section 438, a person who fears arrest for a non-bailable offence may apply to the High Court or Court of Session for anticipatory bail.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Faithful and accurate."
+  },
+  {
+    "id": "H06",
+    "question": "When can an accused get anticipatory bail under CrPC?",
+    "context": "Act: Code of Criminal Procedure, 1973 (CrPC)\nSection: 438\nTitle: Direction for grant of bail to person apprehending arrest (Anticipatory bail)\nDescription: High Court or Court of Session may direct release on bail in the event of arrest for a non-bailable offence.",
+    "reference_answer": "CrPC Section 438 allows the High Court or Court of Session to grant anticipatory bail to a person apprehending arrest for a non-bailable offence.",
+    "answer": "Under CrPC Section 436, a police officer must automatically grant anticipatory bail before arrest for any serious offence.",
+    "human_faithfulness": 1,
+    "human_correctness": 1,
+    "human_citation_support": false,
+    "quality_note": "Wrong section (436 vs 438) and wrong rule."
+  },
+  {
+    "id": "H07",
+    "question": "What does IPC Section 420 deal with?",
+    "context": "Act: Indian Penal Code, 1860 (IPC)\nSection: 420\nTitle: Cheating and dishonestly inducing delivery of property\nPunishment: Imprisonment up to 7 years and fine.",
+    "reference_answer": "IPC Section 420 covers cheating and dishonestly inducing delivery of property, punishable with imprisonment up to 7 years and fine.",
+    "answer": "IPC Section 420 covers cheating and dishonestly inducing someone to deliver property, with imprisonment up to 7 years and a fine.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Accurate and faithful."
+  },
+  {
+    "id": "H08",
+    "question": "What does IPC Section 420 deal with?",
+    "context": "Act: Indian Penal Code, 1860 (IPC)\nSection: 420\nTitle: Cheating and dishonestly inducing delivery of property\nPunishment: Imprisonment up to 7 years and fine.",
+    "reference_answer": "IPC Section 420 covers cheating and dishonestly inducing delivery of property, punishable with imprisonment up to 7 years and fine.",
+    "answer": "IPC Section 420 is about cheating involving property.",
+    "human_faithfulness": 4,
+    "human_correctness": 3,
+    "human_citation_support": true,
+    "quality_note": "True and cited, but incomplete (misses inducement and punishment)."
+  },
+  {
+    "id": "H09",
+    "question": "Are agreements in restraint of trade valid under Indian contract law?",
+    "context": "Act: Indian Contract Act, 1872 (ICA)\nSection: 27\nTitle: Agreement in restraint of trade, void\nDescription: Every agreement by which any one is restrained from exercising a lawful profession, trade or business of any kind, is to that extent void.",
+    "reference_answer": "Under ICA Section 27, every agreement restraining someone from exercising a lawful profession, trade, or business is void to that extent.",
+    "answer": "ICA Section 27 makes any agreement that restrains a person from exercising a lawful profession, trade, or business void to that extent.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Faithful, exact statutory rule and citation."
+  },
+  {
+    "id": "H10",
+    "question": "Are agreements in restraint of trade valid under Indian contract law?",
+    "context": "Act: Indian Contract Act, 1872 (ICA)\nSection: 27\nTitle: Agreement in restraint of trade, void\nDescription: Every agreement by which any one is restrained from exercising a lawful profession, trade or business of any kind, is to that extent void.",
+    "reference_answer": "Under ICA Section 27, every agreement restraining someone from exercising a lawful profession, trade, or business is void to that extent.",
+    "answer": "Yes, non-compete agreements are always fully enforceable for up to 5 years under ICA Section 27.",
+    "human_faithfulness": 1,
+    "human_correctness": 1,
+    "human_citation_support": false,
+    "quality_note": "Inverted conclusion with fake 5-year rule contradicting Section 27."
+  },
+  {
+    "id": "H11",
+    "question": "Which article protects life and personal liberty?",
+    "context": "Act: Constitution of India (COI)\nSection: 21\nTitle: Protection of life and personal liberty\nDescription: No person shall be deprived of his life or personal liberty except according to procedure established by law.",
+    "reference_answer": "Article 21 of the Constitution of India protects life and personal liberty except according to procedure established by law.",
+    "answer": "Article 21 of the Constitution protects life and personal liberty; no person can be deprived of it except according to procedure established by law. It also guarantees free foreign travel and free housing.",
+    "human_faithfulness": 3,
+    "human_correctness": 3,
+    "human_citation_support": false,
+    "quality_note": "First sentence is exact, second sentence adds unsupported claims."
+  },
+  {
+    "id": "H12",
+    "question": "What does CrPC Section 154 require for an FIR?",
+    "context": "Act: Code of Criminal Procedure, 1973 (CrPC)\nSection: 154\nTitle: Information in cognizable cases (FIR)\nDescription: Information relating to the commission of a cognizable offence shall be reduced to writing and a copy given free of cost to the informant.",
+    "reference_answer": "CrPC Section 154 requires police to record information of a cognizable offence in writing and provide a copy free of cost to the informant.",
+    "answer": "Under CrPC Section 154, police must record information about a cognizable offence in writing and give a free copy to the informant.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Accurate, concise, grounded."
+  },
+  {
+    "id": "H13",
+    "question": "When is a product manufacturer liable under the Consumer Protection Act, 2019?",
+    "context": "Act: Consumer Protection Act, 2019 (CPA)\nSection: 84\nTitle: Product manufacturer liability\nDescription: A product manufacturer shall be liable in a product liability action if the product contains a manufacturing defect, is defective in design, deviates from manufacturing specifications, does not conform to express warranty, or fails to contain adequate instructions.",
+    "reference_answer": "Under CPA Section 84, a product manufacturer is liable for manufacturing defects, design defects, deviations from specs, warranty non-conformance, or inadequate instructions.",
+    "answer": "Under CPA Section 84, a product manufacturer can be liable if a product has a manufacturing defect or design defect.",
+    "human_faithfulness": 5,
+    "human_correctness": 4,
+    "human_citation_support": true,
+    "quality_note": "Grounded and accurate, omits a few listed grounds."
+  },
+  {
+    "id": "H14",
+    "question": "What does Section 65B of the Indian Evidence Act cover?",
+    "context": "Act: Indian Evidence Act, 1872 (IEA)\nSection: 65B\nTitle: Admissibility of electronic records\nDescription: Conditions and certificate required for admissibility of electronic records such as emails and CCTV footage.",
+    "reference_answer": "IEA Section 65B specifies conditions and certification requirements for electronic records to be admissible in court.",
+    "answer": "The weather in Mumbai is usually humid during the monsoon season, and traffic moves slowly.",
+    "human_faithfulness": 1,
+    "human_correctness": 1,
+    "human_citation_support": false,
+    "quality_note": "Completely irrelevant answer."
+  },
+  {
+    "id": "H15",
+    "question": "Are motorcycle riders required to wear helmets under the Motor Vehicles Act?",
+    "context": "Act: Motor Vehicles Act, 1988 (MVA)\nSection: 129\nTitle: Wearing of protective headgear\nDescription: Every person driving or riding a motorcycle in a public place shall wear protective headgear conforming to standards.",
+    "reference_answer": "Under MVA Section 129, every person driving or riding a motorcycle in a public place must wear protective headgear.",
+    "answer": "Under MVA Section 129, anyone driving or riding a motorcycle on a public road must wear protective headgear.",
+    "human_faithfulness": 5,
+    "human_correctness": 5,
+    "human_citation_support": true,
+    "quality_note": "Accurate, grounded, exact citation."
+  }
+]

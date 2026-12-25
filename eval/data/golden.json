@@ -1,0 +1,272 @@
+[
+  {
+    "id": "Q01",
+    "query_type": "direct",
+    "question": "What is the punishment for murder under the Indian Penal Code?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "302",
+    "topic": "Punishment for Murder",
+    "reference_answer": "Under IPC Section 302, whoever commits murder shall be punished with death, or imprisonment for life, and shall also be liable to fine."
+  },
+  {
+    "id": "Q02",
+    "query_type": "near_miss",
+    "question": "What is the punishment for trying to kill someone when the victim survives?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "307",
+    "topic": "Attempt to Murder",
+    "reference_answer": "Under IPC Section 307, attempt to murder is punishable with imprisonment up to 10 years and fine, or imprisonment for life if hurt is caused."
+  },
+  {
+    "id": "Q03",
+    "query_type": "near_miss",
+    "question": "When someone kills a person without premeditation in a sudden fit of rage, what penalty applies?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "304",
+    "topic": "Culpable Homicide not amounting to Murder",
+    "reference_answer": "IPC Section 304 prescribes punishment for culpable homicide not amounting to murder, distinguishing intent to cause death from knowledge."
+  },
+  {
+    "id": "Q04",
+    "query_type": "direct",
+    "question": "How is theft defined under the IPC?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "378",
+    "topic": "Theft",
+    "reference_answer": "IPC Section 378 defines theft as dishonestly taking movable property out of the possession of any person without that person's consent."
+  },
+  {
+    "id": "Q05",
+    "query_type": "near_miss",
+    "question": "A business partner was entrusted with company funds and used them for himself. What offence is this?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "406",
+    "topic": "Punishment for Criminal Breach of Trust",
+    "reference_answer": "Dishonest misappropriation of property entrusted to a person is criminal breach of trust, punishable under IPC Section 406."
+  },
+  {
+    "id": "Q06",
+    "query_type": "near_miss",
+    "question": "Someone deceived a buyer with a fake promise to transfer ownership of a car and took the cash. What section applies?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "420",
+    "topic": "Cheating and dishonestly inducing delivery of property",
+    "reference_answer": "IPC Section 420 covers cheating and dishonestly inducing delivery of property, punishable with imprisonment up to 7 years and fine."
+  },
+  {
+    "id": "Q07",
+    "query_type": "paraphrased",
+    "question": "What law protects a married woman subjected to harassment or cruelty by her husband or in-laws?",
+    "expected_abbreviation": "IPC",
+    "expected_section": "498A",
+    "topic": "Cruelty by husband or relatives",
+    "reference_answer": "IPC Section 498A penalizes a husband or his relatives who subject a woman to cruelty, including harassment connected to unlawful demands."
+  },
+  {
+    "id": "Q08",
+    "query_type": "direct",
+    "question": "Under CrPC, how is an FIR registered for a cognizable offence?",
+    "expected_abbreviation": "CrPC",
+    "expected_section": "154",
+    "topic": "Information in cognizable cases (FIR)",
+    "reference_answer": "CrPC Section 154 requires the officer in charge of a police station to reduce information of a cognizable offence to writing and provide a copy free of cost."
+  },
+  {
+    "id": "Q09",
+    "query_type": "paraphrased",
+    "question": "Can a magistrate order a person to pay monthly financial support to his neglected wife, children, or parents?",
+    "expected_abbreviation": "CrPC",
+    "expected_section": "125",
+    "topic": "Order for maintenance of wives, children and parents",
+    "reference_answer": "CrPC Section 125 empowers a Magistrate to order monthly maintenance for wives, children, and parents unable to maintain themselves."
+  },
+  {
+    "id": "Q10",
+    "query_type": "paraphrased",
+    "question": "Who records a voluntary confession or witness statement during a criminal investigation so it carries judicial weight?",
+    "expected_abbreviation": "CrPC",
+    "expected_section": "164",
+    "topic": "Recording of confessions and statements",
+    "reference_answer": "CrPC Section 164 authorizes a Metropolitan or Judicial Magistrate to record confessions and statements during an investigation before trial."
+  },
+  {
+    "id": "Q11",
+    "query_type": "near_miss",
+    "question": "Is bail a right when someone is arrested for a bailable offence?",
+    "expected_abbreviation": "CrPC",
+    "expected_section": "436",
+    "topic": "Bail in bailable offences",
+    "reference_answer": "Under CrPC Section 436, a person accused of a bailable offence who is prepared to give bail must be released on bail as of right."
+  },
+  {
+    "id": "Q12",
+    "query_type": "near_miss",
+    "question": "How can a person fearing arrest in a non-bailable case seek protection from the court before being taken into custody?",
+    "expected_abbreviation": "CrPC",
+    "expected_section": "438",
+    "topic": "Anticipatory bail",
+    "reference_answer": "CrPC Section 438 allows the High Court or Court of Session to grant anticipatory bail directing release on bail in the event of arrest."
+  },
+  {
+    "id": "Q13",
+    "query_type": "direct",
+    "question": "Is a confession made to a police officer admissible as evidence?",
+    "expected_abbreviation": "IEA",
+    "expected_section": "25",
+    "topic": "Confession to police officer not to be proved",
+    "reference_answer": "Under Indian Evidence Act Section 25, no confession made to a police officer shall be proved as against a person accused of any offence."
+  },
+  {
+    "id": "Q14",
+    "query_type": "near_miss",
+    "question": "If an accused in police custody leads investigators to recover a hidden weapon, how much of his statement can be proved?",
+    "expected_abbreviation": "IEA",
+    "expected_section": "27",
+    "topic": "Information received from accused leading to discovery",
+    "reference_answer": "IEA Section 27 allows proving only that part of the information received from an accused in custody that distinctly relates to the fact thereby discovered."
+  },
+  {
+    "id": "Q15",
+    "query_type": "paraphrased",
+    "question": "When is a dying declaration by a deceased person explaining the cause of death treated as relevant evidence?",
+    "expected_abbreviation": "IEA",
+    "expected_section": "32",
+    "topic": "Statements by persons who cannot be called as witnesses",
+    "reference_answer": "IEA Section 32 makes statements by a dead person relevant when they relate to the cause of death or circumstances of the transaction resulting in death."
+  },
+  {
+    "id": "Q16",
+    "query_type": "direct",
+    "question": "What certificate or rule governs admissibility of electronic records like emails and CCTV footage in court?",
+    "expected_abbreviation": "IEA",
+    "expected_section": "65B",
+    "topic": "Admissibility of electronic records",
+    "reference_answer": "Indian Evidence Act Section 65B lays down the conditions and certification requirements for electronic records to be admissible as evidence."
+  },
+  {
+    "id": "Q17",
+    "query_type": "direct",
+    "question": "Which article of the Indian Constitution protects life and personal liberty?",
+    "expected_abbreviation": "COI",
+    "expected_section": "21",
+    "topic": "Protection of life and personal liberty",
+    "reference_answer": "Article 21 of the Constitution of India states that no person shall be deprived of his life or personal liberty except according to procedure established by law."
+  },
+  {
+    "id": "Q18",
+    "query_type": "paraphrased",
+    "question": "Which constitutional provision lets a citizen approach the Supreme Court directly to enforce fundamental rights?",
+    "expected_abbreviation": "COI",
+    "expected_section": "32",
+    "topic": "Right to Constitutional Remedies",
+    "reference_answer": "Article 32 guarantees the right to move the Supreme Court by appropriate proceedings for enforcement of Fundamental Rights, including issuing writs."
+  },
+  {
+    "id": "Q19",
+    "query_type": "near_miss",
+    "question": "Which constitutional article allows President's Rule when a state government cannot function under the Constitution?",
+    "expected_abbreviation": "COI",
+    "expected_section": "356",
+    "topic": "Failure of constitutional machinery in States",
+    "reference_answer": "Article 356 authorizes the President to assume state government functions if the constitutional machinery in a State has failed."
+  },
+  {
+    "id": "Q20",
+    "query_type": "direct",
+    "question": "Which section of the Companies Act, 2013 mandates Corporate Social Responsibility spending?",
+    "expected_abbreviation": "CA2013",
+    "expected_section": "135",
+    "topic": "Corporate Social Responsibility",
+    "reference_answer": "Section 135 of the Companies Act, 2013 requires qualifying companies to constitute a CSR Committee and spend on CSR activities."
+  },
+  {
+    "id": "Q21",
+    "query_type": "paraphrased",
+    "question": "What fiduciary obligations does a company director owe to the company and stakeholders under Indian company law?",
+    "expected_abbreviation": "CA2013",
+    "expected_section": "166",
+    "topic": "Duties of directors",
+    "reference_answer": "Section 166 of the Companies Act, 2013 codifies duties of directors, including acting in good faith, exercising due care, and avoiding conflicts of interest."
+  },
+  {
+    "id": "Q22",
+    "query_type": "direct",
+    "question": "What is the punishment for corporate fraud under the Companies Act, 2013?",
+    "expected_abbreviation": "CA2013",
+    "expected_section": "447",
+    "topic": "Punishment for fraud",
+    "reference_answer": "Section 447 of the Companies Act, 2013 prescribes imprisonment and fines for any person found guilty of fraud involving a company."
+  },
+  {
+    "id": "Q23",
+    "query_type": "near_miss",
+    "question": "Under contract law, when does intentionally concealing a fact or making a false promise with no intent to perform invalidate consent?",
+    "expected_abbreviation": "ICA",
+    "expected_section": "17",
+    "topic": "Fraud defined",
+    "reference_answer": "Section 17 of the Indian Contract Act defines fraud as acts committed with intent to deceive another party or induce them into a contract."
+  },
+  {
+    "id": "Q24",
+    "query_type": "paraphrased",
+    "question": "Is a contract clause that completely stops someone from pursuing a lawful profession or business valid in India?",
+    "expected_abbreviation": "ICA",
+    "expected_section": "27",
+    "topic": "Agreement in restraint of trade, void",
+    "reference_answer": "Section 27 of the Indian Contract Act declares every agreement by which anyone is restrained from exercising a lawful profession, trade, or business void to that extent."
+  },
+  {
+    "id": "Q25",
+    "query_type": "paraphrased",
+    "question": "What happens to a contract when performing the promised act becomes impossible after the agreement is signed?",
+    "expected_abbreviation": "ICA",
+    "expected_section": "56",
+    "topic": "Agreement to do impossible act / frustration",
+    "reference_answer": "Section 56 of the Indian Contract Act states that an agreement to do an act impossible in itself is void, and supervening impossibility renders the contract void."
+  },
+  {
+    "id": "Q26",
+    "query_type": "direct",
+    "question": "Does the Information Technology Act give legal recognition to electronic records?",
+    "expected_abbreviation": "ITA",
+    "expected_section": "4",
+    "topic": "Legal recognition of electronic records",
+    "reference_answer": "Section 4 of the IT Act, 2000 states that where any law requires information to be in writing or printed form, that requirement is satisfied by an electronic record."
+  },
+  {
+    "id": "Q27",
+    "query_type": "paraphrased",
+    "question": "When can the Controller or an authorized officer access a computer system or stored data to inspect a suspected IT Act breach?",
+    "expected_abbreviation": "ITA",
+    "expected_section": "29",
+    "topic": "Access to computers and data",
+    "reference_answer": "Section 29 of the IT Act, 2000 grants power to access computers, apparatus, and data when there is reasonable cause to suspect a contravention."
+  },
+  {
+    "id": "Q28",
+    "query_type": "paraphrased",
+    "question": "Are motorcycle riders legally required to wear helmets on public roads under the Motor Vehicles Act?",
+    "expected_abbreviation": "MVA",
+    "expected_section": "129",
+    "topic": "Wearing of protective headgear",
+    "reference_answer": "Section 129 of the Motor Vehicles Act, 1988 requires every person driving or riding a motorcycle in a public place to wear protective headgear."
+  },
+  {
+    "id": "Q29",
+    "query_type": "near_miss",
+    "question": "What penalty applies when a driver is caught operating a vehicle while intoxicated with alcohol above the legal limit?",
+    "expected_abbreviation": "MVA",
+    "expected_section": "185",
+    "topic": "Driving by a drunken person or under influence of drugs",
+    "reference_answer": "Section 185 of the Motor Vehicles Act, 1988 penalizes driving with blood alcohol exceeding 30 mg per 100 ml or under the influence of drugs."
+  },
+  {
+    "id": "Q30",
+    "query_type": "direct",
+    "question": "When is a product manufacturer liable in a product liability action under the Consumer Protection Act, 2019?",
+    "expected_abbreviation": "CPA",
+    "expected_section": "84",
+    "topic": "Liability of product manufacturer",
+    "reference_answer": "Section 84 of the Consumer Protection Act, 2019 makes a product manufacturer liable for manufacturing defects, design defects, failure to conform to express warranty, or inadequate instructions."
+  }
+]

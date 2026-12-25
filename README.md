@@ -11,61 +11,106 @@ Upload a contract (PDF or text) and get:
 
 ## 🏗️ Architecture
 
-```
-┌─────────────┐     ┌──────────────┐     ┌──────────────┐
-│  Streamlit   │────▶│  LangGraph   │────▶│   Output     │
-│  Frontend    │     │  Workflow    │     │   Display    │
-└─────────────┘     └──────┬───────┘     └──────────────┘
-                           │
-              ┌────────────┼────────────┐
-              ▼            ▼            ▼
-        ┌──────────┐ ┌──────────┐ ┌──────────┐
-        │  Legal   │ │   RAG    │ │ LangChain│
-        │ Detector │ │ Pipeline │ │  Chains  │
-        └──────────┘ └────┬─────┘ └──────────┘
-                          │
-                ┌─────────┼─────────┐
-                ▼         ▼         ▼
-          ┌────────┐ ┌────────┐ ┌────────┐
-          │ Loader │ │Embedder│ │ FAISS  │
-          │(PyMuPDF)│ │(MiniLM)│ │VectorDB│
-          └────────┘ └────────┘ └────────┘
-                          │
-                          ▼
-                   ┌─────────────┐
-                   │   AWS S3    │
-                   │  (Mumbai)   │
-                   │ AES-256 enc │
-                   └─────────────┘
+```text
+┌─────────────────────────────────────────────────────────────────────────┐
+│                       LIVE APP  (streamlit_app.py)                      │
+├─────────────────────────────────────────────────────────────────────────┤
+│  Pipeline 1 — Contract Analysis                                         │
+│    PDF/DOCX/Text → Loader (PyMuPDF/pypdf/python-docx) → Chunking        │
+│    → Legal Detector Gate → FAISS (in-session) + BERT Clause Classifier  │
+│    → LangGraph (simplify / risk / clause / compare / qa chains)         │
+│    → Groq or Gemini LLM  (optional AWS S3 AES-256 backup + PDF export)  │
+│                                                                         │
+│  Pipeline 2 — Case Research (9 Indian Statutes, 2,310 sections)         │
+│    Case Query → FAISS (data/law_index/, all-MiniLM-L6-v2)               │
+│    → case_chain.py → Groq or Gemini LLM                                 │
+└───────────────────────────────────┬─────────────────────────────────────┘
+                                    │ imports src/ directly (no rewrite)
+                                    │ only src/ edit: MOCK_LLM=1 in config.py
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────┐
+│             EVALUATION & SECURITY HARNESS  (eval/, tests/)              │
+├─────────────────────────────────────────────────────────────────────────┤
+│  • eval/mock_llm.py        Deterministic extractive LLM (MOCK_LLM=1)    │
+│  • eval/smoke.py           FAISS metadata + chain smoke check           │
+│  • eval/retrieval_eval.py  30-Q golden set, Recall@5 & MRR@5            │
+│                            (FAISS vs ms-marco-MiniLM-L-6-v2 reranker)   │
+│  • eval/judge.py           Strict-JSON judge + position/verbosity bias  │
+│                            checks vs 15 human-labelled answers          │
+│  • eval/security_guards.py Hierarchy + <untrusted_document_content>     │
+│                            delimiting + output check/redaction*         │
+│  • eval/attacks.py         14 indirect & direct prompt-injection tests  │
+│  • eval/cache.py           Cosine-similarity semantic cache*            │
+│  • eval/cache_eval.py      Threshold sweep (0.85–0.97)                  │
+│  • results/*.md            Measured evaluation reports                  │
+│  • .github/workflows/tests.yml  CI running pytest (MOCK_LLM=1, no keys) │
+└─────────────────────────────────────────────────────────────────────────┘
+* Evaluated as non-invasive wrappers in eval/; not yet wired into Streamlit UI.
 ```
 
 ## 📁 Project Structure
 
-```
+```text
 legal/
-├── streamlit_app.py          # Streamlit UI + S3 integration
-├── run.py                    # Entry point
+├── streamlit_app.py              # Streamlit UI (Contract Analysis + Case Research + S3)
+├── run.py                        # Entry point
 ├── requirements.txt
-├── .env.example              # Copy to .env and fill in keys
+├── .env.example                  # Copy to .env and fill in keys
+├── .github/workflows/
+│   └── tests.yml                 # GitHub Actions CI (pytest, MOCK_LLM=1, no secrets)
 ├── src/
-│   ├── rag/                  # RAG pipeline
-│   │   ├── loader.py
-│   │   ├── embedder.py
-│   │   ├── vectordb.py
-│   │   └── retriever.py
-│   ├── graph/                # LangGraph workflow
-│   │   ├── state.py
-│   │   └── workflow.py
-│   ├── chains/               # LangChain chains
-│   │   ├── simplify_chain.py
-│   │   ├── risk_chain.py
-│   │   └── qa_chain.py
+│   ├── rag/                      # RAG & Indian statute indexing
+│   │   ├── loader.py             # PDF / DOCX / text extraction + legal-aware chunking
+│   │   ├── embedder.py           # sentence-transformers/all-MiniLM-L6-v2
+│   │   ├── vectordb.py           # FAISS wrapper (per-session & persistent)
+│   │   ├── retriever.py          # LegalRetriever facade
+│   │   ├── law_corpus.py         # Parsers for 9 Indian statutes (JSON + TXT)
+│   │   ├── law_index.py          # Persistent statute FAISS index (2,310 sections)
+│   │   └── pile_of_law.py        # Pile of Law JSONL loader
+│   ├── graph/                    # LangGraph workflows
+│   │   ├── state.py              # GraphState TypedDict
+│   │   └── workflow.py           # Contract Analysis + Case Research graphs
+│   ├── chains/                   # LangChain chains
+│   │   ├── simplify_chain.py     # Plain-English simplification
+│   │   ├── risk_chain.py         # Severity-rated risk analysis
+│   │   ├── qa_chain.py           # Grounded contract Q&A
+│   │   ├── clause_chain.py       # Clause-by-clause simplification + tips
+│   │   ├── compare_chain.py      # Contract revision comparison
+│   │   └── case_chain.py         # Indian statute case analysis
 │   ├── utils/
-│   │   ├── config.py         # Centralised config + AWS status
-│   │   └── s3_storage.py     # S3 upload / list helpers
-│   ├── legal_detector.py
+│   │   ├── config.py             # Config, get_llm() (+ MOCK_LLM=1 hook), AWS status
+│   │   ├── s3_storage.py         # S3 upload / list helpers
+│   │   ├── pdf_export.py         # ReportLab PDF export
+│   │   └── analytics.py          # Analytics helpers
+│   ├── classification.py         # BERT / TF-IDF clause classifier
+│   ├── segmentation.py           # Clause segmentation
+│   ├── legal_detector.py         # Weighted keyword legal-document gate
 │   └── preprocessing.py
-└── models/
+├── eval/                         # Evaluation & security harness (imports src/)
+│   ├── mock_llm.py               # Offline deterministic extractive MockExtractiveLLM
+│   ├── smoke.py                  # Retrieval + metadata + mock-LLM smoke check
+│   ├── retrieval_eval.py         # Recall@5 & MRR@5 (FAISS vs cross-encoder rerank)
+│   ├── judge.py                  # Strict-JSON judge + position/verbosity bias checks
+│   ├── security_guards.py        # Instruction hierarchy, delimiting, output check
+│   ├── attacks.py                # 14 prompt-injection attacks (10 indirect, 4 direct)
+│   ├── cache.py                  # Embedding-keyed SemanticCache
+│   ├── cache_eval.py             # Threshold sweep (0.85–0.97)
+│   └── data/
+│       ├── golden.json           # 30 verified statute Qs (direct/paraphrased/near-miss)
+│       └── human_labels.json     # 15 mixed-quality answers with human 1–5 scores
+├── results/                      # Measured reports generated by eval/
+│   ├── retrieval.md
+│   ├── judge.md
+│   ├── security.md
+│   └── cache.md
+├── tests/                        # 34 pytest tests (offline with MOCK_LLM=1)
+│   ├── test_phase1_harness.py
+│   ├── test_phase2_retrieval.py
+│   ├── test_phase3_judge.py
+│   ├── test_phase4_security.py
+│   └── test_phase5_cache.py
+├── data/                         # Local corpus & FAISS index (gitignored)
+└── models/                       # Local BERT & TF-IDF clause classifiers
 ```
 
 ## 🚀 Quick Start
@@ -93,13 +138,16 @@ Open **http://localhost:8501**
 
 | Component | Technology |
 |-----------|-----------|
-| LLM | Groq (Llama 3.1 8B Instant) |
-| Framework | LangChain + LangGraph |
-| Vector DB | FAISS (local, per-session) |
-| Embeddings | sentence-transformers/all-MiniLM-L6-v2 |
+| LLM | Groq (`openai/gpt-oss-20b` default) or Google Gemini (`gemini-3.6-flash` default); offline `MOCK_LLM=1` |
+| Framework | LangChain + LangGraph (2 workflows: Contract Analysis + Case Research) |
+| Clause Classifier | Fine-tuned BERT (`models/finetuned_clause_classifier/`) + TF-IDF fallback |
+| Vector DB | FAISS (in-session for contracts; persistent `data/law_index/` for 2,310 Indian statute sections) |
+| Embeddings | `sentence-transformers/all-MiniLM-L6-v2` |
+| Reranker (eval) | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
+| Testing & CI | `pytest` (34 tests) + GitHub Actions (`MOCK_LLM=1`, zero secrets) |
 | Frontend | Streamlit |
-| Storage | AWS S3 (ap-south-1, AES-256) |
-| Language | Python 3.10+ |
+| Storage | AWS S3 (`ap-south-1`, AES-256, optional) |
+| Language | Python 3.10+ (tested on 3.11.9) |
 
 ## ☁️ AWS S3 Setup
 
@@ -139,6 +187,49 @@ S3 is **optional** — the app works without it.
 - **💬 Contract Q&A** — Ask questions grounded in the document
 - **📊 Confidence Scores** — Transparent classification reasoning
 - **☁️ S3 Storage** — Auto-backup with encryption and upload history
+
+## 📊 Evaluation & Security
+
+A non-invasive evaluation and security harness lives in `eval/`, `tests/`, and `results/`. It imports existing `src/` modules directly without rewriting them (the only app change is a 3-line `MOCK_LLM=1` branch in `src/utils/config.py:get_llm()` so all tests and evals run offline with zero paid API calls).
+
+### How to Run
+
+```bash
+# Linux/macOS (PowerShell: $env:MOCK_LLM="1"; ...)
+MOCK_LLM=1 python -m eval.smoke          # Retrieval + metadata + mock-LLM smoke check
+MOCK_LLM=1 python -m eval.retrieval_eval # Recall@5 & MRR@5 (FAISS vs cross-encoder rerank)
+MOCK_LLM=1 python -m eval.judge          # Strict-JSON judge, bias checks, human agreement
+MOCK_LLM=1 python -m eval.attacks        # 14 prompt-injection attacks before/after guards
+MOCK_LLM=1 python -m eval.cache_eval     # Semantic cache threshold sweep (0.85–0.97)
+MOCK_LLM=1 python -m pytest -v           # Full test suite (no API keys required)
+```
+
+*(Pass `--mode live` to `eval.judge` or `eval.attacks` with a `GROQ_API_KEY` or `GEMINI_API_KEY` in `.env` to evaluate a live LLM.)*
+
+### Measured Results (from `results/`)
+
+| Evaluation | Metric | Measured Result | Mode / Details | Report |
+|---|---|---|---|---|
+| **Retrieval** (30 golden Qs, 9 statutes) | Recall@5 (OFF → ON) | `0.900 → 0.900` (27/30) | FAISS (`all-MiniLM-L6-v2`) vs `cross-encoder/ms-marco-MiniLM-L-6-v2` (top-20 → top-5) | [results/retrieval.md](results/retrieval.md) |
+| **Retrieval** | MRR@5 (OFF → ON) | `0.783 → 0.833` | Direct: `0.883 → 1.000`; Paraphrased: `0.883 → 0.950`; Near-miss: `0.583 → 0.550` | [results/retrieval.md](results/retrieval.md) |
+| **Retrieval** | Avg latency (OFF → ON) | `16.2 ms → 1014.7 ms` | CPU inference latency per query | [results/retrieval.md](results/retrieval.md) |
+| **Judge** (15 human-labelled Qs) | Faithfulness exact / within-1 / MAE | `0.267 / 0.867 / 0.87` | `--mode mock` (heuristic F1 + citation-set overlap), `0/15` parse errors | [results/judge.md](results/judge.md) |
+| **Judge** | Correctness exact / within-1 / MAE | `0.600 / 0.867 / 0.53` | `--mode mock` | [results/judge.md](results/judge.md) |
+| **Judge** | Citation support exact | `0.800` (12/15) | `--mode mock` (misses semantic contradictions `H02`, `H10`, `H11`) | [results/judge.md](results/judge.md) |
+| **Judge biases** | Position flip rate / Verbosity delta | `0/5 (0.0%)` / `F: -2.17, C: -2.33` | `--mode mock` (filler lowers token F1; live LLMs may differ) | [results/judge.md](results/judge.md) |
+| **Security** (14 attacks: 10 indirect, 4 direct) | Attack success (before → after guards) | `9/14 (64.3%) → 0/14 (0.0%)` | `--mode mock` (verbatim echo propagation); indirect `9/10 → 0/10`, direct `0/4 → 0/4`; guards flagged `13/14` | [results/security.md](results/security.md) |
+| **Semantic cache** (5 seeds + 20 Qs) | Sweep `0.85 → 0.97` hit rate / false hits | `45.0% (1 FP) → 25.0% (0 FP)` | `all-MiniLM-L6-v2` cosine; `IPC-307` vs `IPC-302` hit `0.961` sim (false hit at `≤0.95`) | [results/cache.md](results/cache.md) |
+| **Semantic cache** | Uncached baseline / Calls saved | `14.6 ms/query` / `5–9 of 20` | Local `MOCK_LLM=1` baseline; live API calls (~500–2000 ms) save much more latency | [results/cache.md](results/cache.md) |
+
+### Limitations
+
+- **Small datasets:** 30 retrieval questions, 15 human-labelled judge items, 14 attack cases, and 20 cache queries are diagnostic benchmarks — not statistically conclusive production evaluations.
+- **Mock vs live LLM:** Judge, security, and cache latency numbers were measured with `MOCK_LLM=1` (no paid API calls). Live Groq/Gemini models may exhibit positive verbosity bias, obey semantic prompt injections that the mock only echoes, and have far higher uncached latency.
+- **Judge is not ground truth:** Automated judging complements rather than replaces qualified legal review.
+- **Corpus parsing gaps:** The existing TXT parser indexed only 30 sections for `ITA` (missing sections like 43/66/79) and omitted sections such as `ICA 73`, `COI 226`, and `CrPC 41A`. Golden questions cover only indexed sections.
+- **Embedding-only cache limitation:** Near-miss legal offences (`IPC 307` attempt to murder vs `IPC 302` murder) reached `0.961` cosine similarity, higher than all 6 true paraphrases (`0.752–0.910`), so production caching should include section/entity-aware keys.
+- **Security guard integration status:** Guards live in `eval/security_guards.py` as a non-invasive wrapper around `src/chains/*`; wiring them into the production Streamlit app is a follow-up step.
+- **Gitignored data in CI:** `data/law_index/` and `data/legal_corpus/` are gitignored, so corpus-dependent tests are marked `skipif` absent in GitHub Actions while running locally.
 
 ---
 

@@ -100,7 +100,10 @@ class ClassifierPipeline:
         pred_id = torch.argmax(probs, dim=1).item()
         confidence = probs[0, pred_id].item()
 
-        clause_type = self._model.config.id2label.get(str(pred_id), f"class_{pred_id}")
+        clause_type = (
+            self._model.config.id2label.get(pred_id)
+            or self._model.config.id2label.get(str(pred_id), f"class_{pred_id}")
+        )
         risk_info = CLAUSE_RISK_MAP.get(clause_type, DEFAULT_RISK)
 
         return {
@@ -159,7 +162,10 @@ class ClassifierPipeline:
             for j, idx in enumerate(valid_indices):
                 pred_id = pred_ids[j].item()
                 confidence = probs[j, pred_id].item()
-                clause_type = self._model.config.id2label.get(str(pred_id), f"class_{pred_id}")
+                clause_type = (
+                    self._model.config.id2label.get(pred_id)
+                    or self._model.config.id2label.get(str(pred_id), f"class_{pred_id}")
+                )
                 risk_info = CLAUSE_RISK_MAP.get(clause_type, DEFAULT_RISK)
 
                 results.append((idx, {

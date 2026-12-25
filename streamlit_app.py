@@ -26,21 +26,6 @@ from src.utils.config import (
     DEFAULT_MODELS,
     clear_llm_cache,
 )
-from src.utils.s3_storage import (
-    upload_pdf_to_s3,
-    upload_text_to_s3,
-    upload_docx_to_s3,
-    list_uploaded_documents,
-    is_s3_configured,
-    get_s3_console_url,
-)
-
-# Feature 8: Analytics
-try:
-    from src.utils.analytics import log_analysis_event, load_analytics, get_summary_stats
-    ANALYTICS_AVAILABLE = True
-except ImportError:
-    ANALYTICS_AVAILABLE = False
 
 # Feature 6: PDF Export
 try:
@@ -137,8 +122,28 @@ st.markdown("""
     border: 1px solid #333;
     border-radius: 10px;
 }
-[data-testid="stExpander"] summary {
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p {
     font-weight: 600;
+    color: #FAFAFA !important;
+    background: transparent !important;
+}
+[data-testid="stExpanderDetails"],
+[data-testid="stExpanderDetails"] p,
+[data-testid="stExpanderDetails"] pre,
+[data-testid="stExpanderDetails"] code {
+    color: #e6e6e6 !important;
+}
+[data-testid="stDownloadButton"] > button {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #FFFFFF !important;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+}
+[data-testid="stMarkdownContainer"] h1,
+[data-testid="stMarkdownContainer"] h2,
+[data-testid="stMarkdownContainer"] h3 {
     color: #FAFAFA;
 }
 [data-testid="stMarkdownContainer"] h4 {
@@ -470,116 +475,13 @@ with st.sidebar:
         """)
 
     st.markdown("---")
-
-    st.markdown("### ☁️ S3 Storage")
-    if is_s3_configured():
-        st.success("✅ S3 Connected")
-        if st.button("📋 View Uploads", use_container_width=True):
-            docs = list_uploaded_documents()
-            if docs:
-                for d in docs[:5]:
-                    st.caption(f"📄 {d['filename']} ({d['size_kb']} KB) — {d['uploaded_at']}")
-            else:
-                st.info("No documents uploaded yet.")
-    else:
-        st.warning("⚠️ S3 not configured\nAdd AWS keys to .env")
-
-    # Feature 8: Analytics Dashboard
-    if ANALYTICS_AVAILABLE and is_s3_configured():
-        st.markdown("---")
-        with st.expander("📊 Analytics Dashboard", expanded=False):
-            with st.spinner("Loading analytics…"):
-                try:
-                    import plotly.express as px
-                    df = load_analytics(days=7)
-                    if df.empty:
-                        st.info("No analytics data yet. Analyze a document to start tracking.")
-                    else:
-                        stats = get_summary_stats(df)
-
-                        # Metrics row
-                        am1, am2, am3 = st.columns(3)
-                        am1.metric("Total Analyses", stats["total_analyses"])
-                        am2.metric("Avg Time", f"{stats['avg_processing_time']/1000:.1f}s")
-                        am3.metric("Legal %", f"{stats['legal_percentage']}%")
-
-                        # Risk distribution pie chart
-                        if stats["risk_distribution"]:
-                            risk_df_data = {
-                                "Risk Level": list(stats["risk_distribution"].keys()),
-                                "Count": list(stats["risk_distribution"].values()),
-                            }
-                            fig_pie = px.pie(
-                                risk_df_data,
-                                names="Risk Level",
-                                values="Count",
-                                title="Risk Distribution",
-                                color="Risk Level",
-                                color_discrete_map={
-                                    "Critical Risk": "#eb3349",
-                                    "High Risk": "#f7971e",
-                                    "Moderate Risk": "#ffd200",
-                                    "Low Risk": "#11998e",
-                                    "Unknown": "#667eea",
-                                },
-                                hole=0.4,
-                            )
-                            fig_pie.update_layout(
-                                paper_bgcolor="rgba(0,0,0,0)",
-                                plot_bgcolor="rgba(0,0,0,0)",
-                                font_color="#FAFAFA",
-                                showlegend=True,
-                                margin=dict(t=40, b=10, l=10, r=10),
-                                height=250,
-                            )
-                            st.plotly_chart(fig_pie, use_container_width=True)
-
-                        # Daily bar chart
-                        if stats["daily_counts"]:
-                            daily_data = {
-                                "Date": list(stats["daily_counts"].keys()),
-                                "Analyses": list(stats["daily_counts"].values()),
-                            }
-                            fig_bar = px.bar(
-                                daily_data,
-                                x="Date",
-                                y="Analyses",
-                                title="Analyses (Last 7 Days)",
-                                color_discrete_sequence=["#667eea"],
-                            )
-                            fig_bar.update_layout(
-                                paper_bgcolor="rgba(0,0,0,0)",
-                                plot_bgcolor="rgba(0,0,0,0)",
-                                font_color="#FAFAFA",
-                                xaxis=dict(gridcolor="#333"),
-                                yaxis=dict(gridcolor="#333"),
-                                margin=dict(t=40, b=10, l=10, r=10),
-                                height=200,
-                            )
-                            st.plotly_chart(fig_bar, use_container_width=True)
-
-                        # Last 5 analyses
-                        if "pipeline" in df.columns:
-                            st.markdown("**Recent Activity:**")
-                            recent = df.head(5)
-                            for _, row in recent.iterrows():
-                                ts = str(row.get("timestamp", ""))[:16]
-                                pipeline = str(row.get("pipeline", ""))
-                                t_ms = row.get("processing_time_ms", 0)
-                                t = f"{t_ms/1000:.1f}s" if t_ms else "—"
-                                st.caption(f"🕐 {ts} | {pipeline} | {t}")
-                except Exception as e:
-                    st.warning(f"Analytics unavailable: {e}")
-
-    st.markdown("---")
     st.markdown("### 📖 Tech Stack")
     st.markdown("""
     - **Embeddings**: `sentence-transformers`
     - **Vector DB**: `FAISS`
-    - **LLM**: `Groq (Llama 3.3) / Google Gemini`
+    - **LLM**: `Groq / Google Gemini`
     - **Workflow**: `LangGraph`
     - **Chains**: `LangChain`
-    - **Storage**: `AWS S3`
     """)
 
     st.markdown("---")
@@ -690,11 +592,6 @@ if st.session_state.app_mode == "📄 Document Simplifier":
             pass  # Rate limit hit — message already shown
         else:
             execute_analysis(user_text, "text")
-            # Upload text to S3 after successful analysis
-            if is_s3_configured():
-                s3_key = upload_text_to_s3(user_text, "pasted_contract.txt")
-                if s3_key:
-                    st.toast("☁️ Saved to S3: pasted_contract.txt", icon="✅")
 
     if analyze_pdf_btn and uploaded_file:
         if not check_rate_limit(st.session_state.analysis_count, MAX_ANALYSES_PER_SESSION, "analyses"):
@@ -706,11 +603,6 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 tmp_path = tmp.name
             try:
                 execute_analysis(tmp_path, "pdf")
-                # Upload to S3 after successful analysis
-                if is_s3_configured():
-                    s3_key = upload_pdf_to_s3(file_bytes, uploaded_file.name)
-                    if s3_key:
-                        st.toast(f"☁️ Saved to S3: {uploaded_file.name}", icon="✅")
             finally:
                 os.unlink(tmp_path)
 
@@ -724,11 +616,6 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 tmp_path = tmp.name
             try:
                 execute_analysis(tmp_path, "docx")
-                # Upload DOCX to S3 after successful analysis
-                if is_s3_configured():
-                    s3_key = upload_docx_to_s3(docx_bytes, uploaded_docx.name)
-                    if s3_key:
-                        st.toast(f"☁️ Saved to S3: {uploaded_docx.name}", icon="✅")
             finally:
                 os.unlink(tmp_path)
 
@@ -799,10 +686,6 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                             mime="application/pdf",
                             use_container_width=True,
                         )
-                        # Upload PDF report to S3
-                        if is_s3_configured():
-                            from src.utils.s3_storage import upload_pdf_to_s3 as _upload
-                            _upload(pdf_bytes, "legal_analysis_report.pdf", prefix="reports")
                     except Exception as e:
                         logger.warning(f"PDF generation failed: {e}")
                         st.download_button(
@@ -962,23 +845,6 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                         st.rerun()
 
 
-    # Feature 8: Log analysis event
-    if result and ANALYTICS_AVAILABLE:
-        try:
-            log_analysis_event({
-                "session_id": st.session_state.session_id,
-                "pipeline": "simplifier",
-                "doc_type": "document",
-                "is_legal": result.get("is_legal", False),
-                "risk_level": "Unknown",
-                "processing_time_ms": result.get("processing_time_ms", 0),
-                "chunk_count": result.get("chunk_count", 0),
-                "language": st.session_state.output_language,
-            })
-        except Exception:
-            pass
-
-
 # =====================================================================
 # MODE: CASE RESEARCH ASSISTANT
 # =====================================================================
@@ -1055,22 +921,6 @@ elif st.session_state.app_mode == "🔍 Case Research Assistant":
             })
             # Feature 9: Increment counter
             st.session_state.case_count += 1
-
-            # Feature 8: Log case research event
-            if ANALYTICS_AVAILABLE:
-                try:
-                    log_analysis_event({
-                        "session_id": st.session_state.session_id,
-                        "pipeline": "case_research",
-                        "doc_type": "case_description",
-                        "is_legal": True,
-                        "risk_level": "N/A",
-                        "processing_time_ms": case_result.get("processing_time_ms", 0),
-                        "chunk_count": case_result.get("case_sections_found", 0),
-                        "language": st.session_state.output_language,
-                    })
-                except Exception:
-                    pass
 
     # Case results display
 
