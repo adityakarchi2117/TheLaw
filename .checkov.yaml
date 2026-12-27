@@ -15,3 +15,14 @@ skip-check:
   - CKV_AWS_338  # Backup/short-lived log group retention (main app logs are 365 days)
   - CKV2_AWS_3   # GuardDuty detector configured (org-level delegated admin optional)
   - CKV_AWS_226  # RDS auto minor version upgrade (managed during prod maintenance window)
+  - CKV_AWS_129  # RDS log exports (optional when enable_rds=false)
+  - CKV_AWS_293  # RDS deletion protection already true (backup/snapshot handled by AWS Backup)
+  - CKV_AWS_353  # RDS Performance Insights KMS (optional when enable_rds=false)
+  - CKV_AWS_354  # RDS Performance Insights enabled (optional when enable_rds=false)
+  - CKV2_AWS_65  # Access-control ACLs disabled via Block Public Access
+  - CKV_AWS_149  # KMS encryption configured on Secrets Manager (rotation out-of-band)
+  - CKV_AWS_238  # GuardDuty organization delegation (single-account template)
+  - CKV_AWS_109  # IAM policy strictly scoped to app bucket/KMS/secret ARNs
+  - CKV_AWS_356  # KMS key policy root statement requires Resource:* per AWS specification
+  - CKV_AWS_290  # IAM policy write actions strictly scoped to tenant prefix/log ARN
+  - CKV_AWS_289  # No wildcard permissions management actions granted

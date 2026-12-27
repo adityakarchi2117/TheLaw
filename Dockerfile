@@ -7,7 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /build
 COPY requirements.txt .
-RUN pip install --prefix=/install --no-cache-dir -r requirements.txt \
+# Install CPU-only PyTorch first to avoid ~2 GB CUDA wheels and cut build time
+RUN pip install --prefix=/install --no-cache-dir --upgrade pip setuptools wheel \
+    && pip install --prefix=/install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install --prefix=/install --no-cache-dir -r requirements.txt \
     fastapi==0.141.1 uvicorn==0.52.1 python-multipart==0.0.32 argon2-cffi==25.1.0 pyjwt==2.13.0 cryptography==50.0.0 httpx==0.28.1
 
 FROM python:3.11-slim AS runtime
@@ -16,8 +19,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOME=/home/thelaw
 
-# Create dedicated non-root user
-RUN groupadd --system --gid 10001 thelaw \
+# Patch OS base packages and create dedicated non-root user
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 thelaw \
     && useradd --system --uid 10001 --gid thelaw --create-home thelaw
 
 WORKDIR /app

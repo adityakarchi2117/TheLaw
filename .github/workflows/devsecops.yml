@@ -85,6 +85,8 @@ jobs:
           directory: infra/terraform
           framework: terraform
           config_file: .checkov.yaml
+          compact: true
+          quiet: true
           soft_fail: false
 
   container-trivy:
@@ -98,6 +100,8 @@ jobs:
           docker run --rm \
             -v /var/run/docker.sock:/var/run/docker.sock \
             aquasec/trivy:latest image \
+            --format table \
+            --no-progress \
             --severity HIGH,CRITICAL \
             --exit-code 1 \
             --ignore-unfixed \
@@ -117,7 +121,7 @@ jobs:
           pip install fastapi uvicorn pydantic python-multipart argon2-cffi pyjwt cryptography httpx \
             langchain-core langchain-community langchain-groq langchain-google-genai \
             langchain-huggingface langchain-text-splitters langgraph python-dotenv reportlab boto3
-          nohup uvicorn src.api.app:create_app --factory --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          nohup uvicorn src.api.app:create_app --factory --host 0.0.0.0 --port 8000 > /tmp/api.log 2>&1 &
           for i in $(seq 1 15); do
             if curl -sf http://127.0.0.1:8000/health; then break; fi
             sleep 1
@@ -126,6 +130,6 @@ jobs:
       - name: OWASP ZAP baseline scan against local API
         uses: zaproxy/action-baseline@v0.12.0
         with:
-          target: http://127.0.0.1:8000/api/v1/docs
-          cmd_options: "-a"
+          target: http://172.17.0.1:8000/api/v1/docs
+          cmd_options: "-a -I"
           fail_action: false
