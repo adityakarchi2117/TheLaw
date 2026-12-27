@@ -205,26 +205,20 @@ class AuditLogger:
         limit: int = 100,
     ) -> List[Dict[str, Any]]:
         """Parameterized query of audit records (most recent first)."""
-        clauses: List[str] = []
-        params: List[Any] = []
-        if org_id:
-            clauses.append("org_id = ?")
-            params.append(org_id)
-        if severity:
-            clauses.append("severity = ?")
-            params.append(severity.upper())
-        if event_type:
-            clauses.append("event_type = ?")
-            params.append(event_type)
-
-        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         safe_limit = max(1, min(int(limit), 500))
-        params.append(safe_limit)
+        norm_sev = severity.upper() if severity else None
 
         with self.db.read_connection() as conn:
             rows = conn.execute(
-                f"SELECT * FROM audit_logs {where} ORDER BY seq DESC LIMIT ?",
-                params,
+                """
+                SELECT * FROM audit_logs
+                WHERE (? IS NULL OR org_id = ?)
+                  AND (? IS NULL OR severity = ?)
+                  AND (? IS NULL OR event_type = ?)
+                ORDER BY seq DESC
+                LIMIT ?
+                """,
+                (org_id, org_id, norm_sev, norm_sev, event_type, event_type, safe_limit),
             ).fetchall()
 
         return [
@@ -254,22 +248,17 @@ class AuditLogger:
     ) -> List[Dict[str, Any]]:
         """Return active security alerts derived from recent audit events."""
         since = (datetime.now(timezone.utc) - timedelta(minutes=window_minutes)).isoformat()
-        clauses = ["timestamp >= ?"]
-        params: List[Any] = [since]
-        if org_id:
-            clauses.append("org_id = ?")
-            params.append(org_id)
-        where = " AND ".join(clauses)
 
         with self.db.read_connection() as conn:
             rows = conn.execute(
-                f"""
+                """
                 SELECT event_type, severity, COUNT(*) AS cnt
                 FROM audit_logs
-                WHERE {where}
+                WHERE timestamp >= ?
+                  AND (? IS NULL OR org_id = ?)
                 GROUP BY event_type, severity
                 """,
-                params,
+                (since, org_id, org_id),
             ).fetchall()
 
         counts = {r["event_type"]: int(r["cnt"]) for r in rows}

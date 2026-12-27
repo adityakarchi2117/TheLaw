@@ -1,0 +1,15 @@
+title = "TheLaw Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Intentional synthetic fake tokens used in secret-redaction unit tests"
+paths = [
+  '''^tests/test_security_audit\.py$''',
+  '''^tests/test_security_rag\.py$''',
+]
+regexes = [
+  '''gsk_1234567890abcdef''',
+  '''eyJhbGciOiJIUzI1NiJ9\.abcdefghijkl\.mnopqrstuvwxyz''',
+]

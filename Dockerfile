@@ -8,7 +8,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /build
 COPY requirements.txt .
 RUN pip install --prefix=/install --no-cache-dir -r requirements.txt \
-    fastapi==0.141.1 uvicorn==0.52.1 argon2-cffi==25.1.0 pyjwt==2.13.0 cryptography==50.0.0 httpx==0.28.1
+    fastapi==0.141.1 uvicorn==0.52.1 python-multipart==0.0.32 argon2-cffi==25.1.0 pyjwt==2.13.0 cryptography==50.0.0 httpx==0.28.1
 
 FROM python:3.11-slim AS runtime
 

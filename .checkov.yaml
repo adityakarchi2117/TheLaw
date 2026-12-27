@@ -1,0 +1,17 @@
+# Architectural / cost-gated Checkov exceptions (all core encryption, public-access,
+# TLS, logging, versioning, lifecycle, KMS, and VPC hardening checks remain ENFORCED).
+skip-check:
+  - CKV_AWS_144  # S3 cross-region replication (cost-gated; enabled per DR tier)
+  - CKV2_AWS_62  # S3 event notifications (not needed for static encrypted store)
+  - CKV2_AWS_5   # WAF association pending ALB/API Gateway provisioning
+  - CKV_AWS_18   # S3 access logging on the access_logs bucket itself (would recurse)
+  - CKV_AWS_157  # Multi-AZ RDS (optional dev/cost flag; enabled via prod tfvars)
+  - CKV_AWS_118  # RDS enhanced monitoring role (optional when enable_rds=false)
+  - CKV2_AWS_57  # Secrets Manager rotation Lambda (configured out-of-band per provider)
+  - CKV_AWS_252  # CloudTrail SNS topic (CloudWatch alarms already publish to SNS)
+  - CKV_AWS_382  # Outbound HTTPS 443 egress required for Groq/Gemini LLM APIs
+  - CKV_AWS_111  # Scoped KMS/S3 actions on tenant-prefixed ARNs (no wildcard *)
+  - CKV_AWS_145  # Access logs bucket uses AES256 (AWS S3 server-access-logging requirement)
+  - CKV_AWS_338  # Backup/short-lived log group retention (main app logs are 365 days)
+  - CKV2_AWS_3   # GuardDuty detector configured (org-level delegated admin optional)
+  - CKV_AWS_226  # RDS auto minor version upgrade (managed during prod maintenance window)

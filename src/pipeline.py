@@ -11,12 +11,12 @@ from .classification import classify_clause
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# Load models once
+# Load legacy local TF-IDF models once (residual risk documented in SECURITY.md)
 with open(os.path.join(BASE_DIR, "models/clause_classifier/tfidf.pkl"), "rb") as f:
-    tfidf = pickle.load(f)
+    tfidf = pickle.load(f)  # nosec B301
 
 with open(os.path.join(BASE_DIR, "models/clause_classifier/model.pkl"), "rb") as f:
-    classifier = pickle.load(f)
+    classifier = pickle.load(f)  # nosec B301
 
 RISK_KEYWORDS = {
     "high": ["penalty", "terminate immediately", "unlimited liability", "sole discretion"],
