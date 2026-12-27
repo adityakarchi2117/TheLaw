@@ -45,7 +45,7 @@ Upload a contract (PDF or text) and get:
 │  • results/*.md            Measured evaluation reports                  │
 │  • .github/workflows/tests.yml  CI running pytest (MOCK_LLM=1, no keys) │
 └─────────────────────────────────────────────────────────────────────────┘
-* Evaluated as non-invasive wrappers in eval/; not yet wired into Streamlit UI.
+* Security controls (auth, RBAC, PII redaction, injection guards, encrypted storage, admin tab) are wired into both `src/api/` and `streamlit_app.py`. Cross-encoder reranker and semantic cache remain benchmarked in `eval/`.
 ```
 
 ## 📁 Project Structure
@@ -103,7 +103,7 @@ legal/
 │   ├── judge.md
 │   ├── security.md
 │   └── cache.md
-├── tests/                        # 34 pytest tests (offline with MOCK_LLM=1)
+├── tests/                        # 58 pytest tests (offline with MOCK_LLM=1)
 │   ├── test_phase1_harness.py
 │   ├── test_phase2_retrieval.py
 │   ├── test_phase3_judge.py
@@ -144,7 +144,7 @@ Open **http://localhost:8501**
 | Vector DB | FAISS (in-session for contracts; persistent `data/law_index/` for 2,310 Indian statute sections) |
 | Embeddings | `sentence-transformers/all-MiniLM-L6-v2` |
 | Reranker (eval) | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
-| Testing & CI | `pytest` (34 tests) + GitHub Actions (`MOCK_LLM=1`, zero secrets) |
+| Testing & CI | `pytest` (58 tests) + GitHub Actions (`MOCK_LLM=1`, zero secrets) + DevSecOps scanners |
 | Frontend | Streamlit |
 | Storage | AWS S3 (`ap-south-1`, AES-256, optional) |
 | Language | Python 3.10+ (tested on 3.11.9) |
@@ -228,8 +228,57 @@ MOCK_LLM=1 python -m pytest -v           # Full test suite (no API keys required
 - **Judge is not ground truth:** Automated judging complements rather than replaces qualified legal review.
 - **Corpus parsing gaps:** The existing TXT parser indexed only 30 sections for `ITA` (missing sections like 43/66/79) and omitted sections such as `ICA 73`, `COI 226`, and `CrPC 41A`. Golden questions cover only indexed sections.
 - **Embedding-only cache limitation:** Near-miss legal offences (`IPC 307` attempt to murder vs `IPC 302` murder) reached `0.961` cosine similarity, higher than all 6 true paraphrases (`0.752–0.910`), so production caching should include section/entity-aware keys.
-- **Security guard integration status:** Guards live in `eval/security_guards.py` as a non-invasive wrapper around `src/chains/*`; wiring them into the production Streamlit app is a follow-up step.
+- **Security guard integration status:** Prompt-injection guards, PII redaction, auth/RBAC, encrypted storage, and the admin security tab are now wired into both `src/api/` and `streamlit_app.py`. Cross-encoder reranking and semantic caching remain in `eval/`.
 - **Gitignored data in CI:** `data/law_index/` and `data/legal_corpus/` are gitignored, so corpus-dependent tests are marked `skipif` absent in GitHub Actions while running locally.
+
+## 🛡️ Enterprise Security Hardening
+
+TheLaw includes a hardened backend, API, document-processing, AI-security, AWS IaC, auditing, and DevSecOps layer while preserving all existing Streamlit / LangGraph / statute-RAG / BERT features:
+
+- **IAM & Multi-Tenant RBAC** ([src/security/iam.py](src/security/iam.py), [src/security/database.py](src/security/database.py)): Argon2id password hashing, short-lived JWT access tokens, rotating refresh tokens with reuse detection, revocation, `admin`/`lawyer`/`client` roles, org/tenant isolation, explicit document sharing, lockout, auth rate limiting, and `OIDCAdapter` interface.
+- **Hardened FastAPI v1 API** ([src/api/](src/api/)): strict Pydantic v2 (`extra="forbid"`), centralized auth/RBAC/CSRF dependencies, security headers, correlation IDs, body-size caps (`413`), sliding-window rate limits (`429`), parameterized SQLite, and non-leaking errors.
+- **Secure Document Pipeline** ([src/security/documents.py](src/security/documents.py), [src/security/storage.py](src/security/storage.py), [src/security/pii.py](src/security/pii.py)): magic-byte validation, DOCX zip-bomb protection, filename sanitization, SHA-256 dedup, optional ClamAV hook, AES-256-GCM envelope encryption, PII redaction/block policy, retention purge, and secure delete.
+- **RAG Security Gateway** ([src/security/ai_gateway.py](src/security/ai_gateway.py)): prompt-injection detection, `<untrusted_document_content>` delimiting with tag-breakout escaping, citation validation, output secret/PII masking, tenant/role/policy/entity-scoped semantic cache (prevents `IPC 307/302` collision), tool-permission allowlist with explicit approval, and controlled fallback.
+- **AWS Cloud Security IaC** ([infra/terraform/](infra/terraform/)): private S3 (Block Public Access, SSE-KMS, TLS-only policy, retention lifecycle), least-privilege IAM, Secrets Manager, CloudTrail, CloudWatch alarms, GuardDuty, WAFv2, VPC + S3 gateway endpoint, optional encrypted RDS Postgres, and AWS Backup. Zero AWS required for local development.
+- **Tamper-Evident Audit & Admin Dashboard** ([src/security/audit.py](src/security/audit.py), [src/admin_dashboard.py](src/admin_dashboard.py)): SHA-256 hash-chained audit logs, automatic secret/contract scrubbing, suspicious-activity alerts, and Streamlit admin dashboard.
+- **DevSecOps & Containers** ([Dockerfile](Dockerfile), [docker-compose.yml](docker-compose.yml), [.github/workflows/devsecops.yml](.github/workflows/devsecops.yml)): non-root multi-stage container, Bandit, Semgrep, Gitleaks, Trivy, `pip-audit`, Checkov, and local ZAP baseline scan.
+- **Streamlit UI Integration** ([streamlit_app.py](streamlit_app.py)): Sign-In / Create Account gate (Argon2id + JWTs), sidebar Sign Out & account badge, file magic-byte / zip-bomb validation + AES-256-GCM encrypted persistence, pre-LLM PII redaction & prompt-injection detection panel, sanitized Contract Q&A, and an admin-only `🛡️ Security Admin` tab.
+
+### Hardened Benchmark ([results/security_benchmark.md](results/security_benchmark.md))
+
+| Metric | Baseline | Hardened |
+|---|---:|---:|
+| Unauthorized / cross-tenant requests blocked | `0/6 (0.0%)` | `6/6 (100.0%)` |
+| Prompt-injection success rate (`MOCK_LLM=1` echo) | `9/14 (64.3%)` | `0/14 (0.0%)` |
+| PII leakage rate (synthetic 5-doc set) | `5/5 (100.0%)` | `0/5 (0.0%)` |
+| Audit hash-chain integrity | N/A | `VALID` |
+| P50 / P95 latency (`MOCK_LLM=1`, 20 runs) | `0.81 / 1.21 ms` | `29.75 / 70.85 ms` (`+28.95 ms` P50) |
+
+### Security Documentation
+- [SECURITY.md](SECURITY.md) — disclosure policy, controls, and residual risks
+- [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) — Phase 1 audit & remediation tracker
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system, data-flow, trust-boundary, and AWS diagrams
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md) — STRIDE threat model
+- [docs/OWASP_COVERAGE.md](docs/OWASP_COVERAGE.md) — OWASP Web / API / LLM Top 10 coverage
+- [docs/API.md](docs/API.md) — FastAPI v1 endpoint reference
+- [docs/SECURE_CONFIG.md](docs/SECURE_CONFIG.md) — local dev & production config guide
+- [docs/INCIDENT_RESPONSE.md](docs/INCIDENT_RESPONSE.md) — incident response runbook
+
+## ⚡ Performance Engineering
+
+Profiled and optimized across RAG, BERT, LangGraph, SQLite, FastAPI, and Streamlit reruns ([PERFORMANCE_AUDIT.md](PERFORMANCE_AUDIT.md), [PERFORMANCE_OPTIMIZATIONS.md](PERFORMANCE_OPTIMIZATIONS.md), [PERFORMANCE_BENCHMARKS.md](PERFORMANCE_BENCHMARKS.md)):
+
+- **Contract Analysis (`workflow_full_analysis_warm`):** `505.65 ms → 73.23 ms` (**-85.5%** P50)
+- **Case Research (`workflow_case_research_warm`):** `35.27 ms → 13.85 ms` (**-60.7%** P50)
+- **Statute Search (warm LRU hit):** `10.80 ms → 0.18 ms` (**-98.3%** P50); API `/laws/search` `15.29 ms → 4.98 ms` (**-67.4%**)
+- **Peak RSS Memory (benchmark end):** `1,860.09 MB → 1,037.51 MB` (**-44.2%**)
+- **Cold Law Index Load:** `11.04 s → 7.95 s` (**-28.0%**)
+- **Observability:** admin-only `GET /api/v1/admin/metrics` exposes per-route P50/P95/P99 latency and embedding cache hit/miss counts.
+
+```bash
+MOCK_LLM=1 python -m benchmarks.perf_benchmark --label optimized
+python -m benchmarks.perf_benchmark --compare
+```
 
 ---
 

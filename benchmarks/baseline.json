@@ -1,0 +1,104 @@
+{
+  "label": "baseline",
+  "timestamp": "2026-12-26T14:14:45.811187+00:00",
+  "env": {
+    "python": "3.11.9",
+    "os": "Windows-10-10.0.26300-SP0",
+    "cpu_count": 12,
+    "ram_total_gb": 15.73
+  },
+  "memory_mb": {
+    "start_rss": 32.06,
+    "after_law_index_rss": 547.96,
+    "after_bert_rss": 595.06,
+    "end_rss": 1860.09
+  },
+  "metrics": {
+    "legal_detect": {
+      "runs": 100,
+      "avg_ms": 2.593,
+      "p50_ms": 2.601,
+      "p95_ms": 2.943,
+      "p99_ms": 2.989
+    },
+    "clause_segment": {
+      "runs": 100,
+      "avg_ms": 0.322,
+      "p50_ms": 0.341,
+      "p95_ms": 0.368,
+      "p99_ms": 0.454
+    },
+    "law_index_cold_load_ms": 11041.47,
+    "law_search": {
+      "runs": 20,
+      "avg_ms": 10.62,
+      "p50_ms": 10.803,
+      "p95_ms": 11.9,
+      "p99_ms": 13.573
+    },
+    "embed_query_warm": {
+      "runs": 20,
+      "avg_ms": 9.475,
+      "p50_ms": 9.298,
+      "p95_ms": 10.406,
+      "p99_ms": 11.213
+    },
+    "bert_cold_load_ms": 115.22,
+    "bert_classify_batch_8": {
+      "runs": 10,
+      "avg_ms": 372.086,
+      "p50_ms": 370.695,
+      "p95_ms": 381.649,
+      "p99_ms": 381.649
+    },
+    "workflow_full_analysis_warm": {
+      "runs": 5,
+      "avg_ms": 510.53,
+      "p50_ms": 505.649,
+      "p95_ms": 547.211,
+      "p99_ms": 547.211
+    },
+    "workflow_case_research_warm": {
+      "runs": 10,
+      "avg_ms": 35.612,
+      "p50_ms": 35.272,
+      "p95_ms": 41.137,
+      "p99_ms": 41.137
+    },
+    "pdf_export": {
+      "runs": 20,
+      "avg_ms": 7.472,
+      "p50_ms": 7.778,
+      "p95_ms": 9.617,
+      "p99_ms": 9.672
+    },
+    "api_list_docs": {
+      "runs": 30,
+      "avg_ms": 3.747,
+      "p50_ms": 3.713,
+      "p95_ms": 4.29,
+      "p99_ms": 4.379
+    },
+    "api_analyze_doc": {
+      "runs": 20,
+      "avg_ms": 22.333,
+      "p50_ms": 13.063,
+      "p95_ms": 15.272,
+      "p99_ms": 196.349
+    },
+    "api_laws_search": {
+      "runs": 20,
+      "avg_ms": 15.444,
+      "p50_ms": 15.291,
+      "p95_ms": 16.654,
+      "p99_ms": 17.319
+    },
+    "api_audit_verify": {
+      "runs": 20,
+      "avg_ms": 5.754,
+      "p50_ms": 5.657,
+      "p95_ms": 6.577,
+      "p99_ms": 6.742
+    }
+  }
+}

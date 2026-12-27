@@ -34,6 +34,8 @@ _retriever: Optional[LegalRetriever] = None
 _law_index = None
 _pol_index = None   # Pile of Law FAISS index (Feature 2)
 _classifier = None  # Clause classifier singleton (Feature 1)
+_COMPILED_WORKFLOW = None
+_COMPILED_CASE_WORKFLOW = None
 
 
 def _get_retriever() -> LegalRetriever:
@@ -44,12 +46,11 @@ def _get_retriever() -> LegalRetriever:
 
 
 def _get_law_index():
-    """Lazy-load law index singleton."""
+    """Reuse global law index singleton to avoid duplicate ~500 MB model/index loads."""
     global _law_index
     if _law_index is None:
-        from src.rag.law_index import LawIndexBuilder
-        _law_index = LawIndexBuilder()
-        _law_index.build_index()
+        from src.rag.law_index import get_law_index
+        _law_index = get_law_index()
     return _law_index
 
 
@@ -255,11 +256,20 @@ def risk_node(state: GraphState) -> dict:
             "non-compete restriction confidentiality",
         ]
 
+        # Batch-embed all 4 risk queries in one forward pass instead of 4 sequential calls
         contexts = []
-        for q in risk_queries:
-            ctx = retriever.get_context_string(q, k=2)
-            if ctx:
-                contexts.append(ctx)
+        if retriever.vector_store.store is not None:
+            vecs = retriever.embedder.embed_texts(risk_queries)
+            store = retriever.vector_store.store
+            for vec in vecs:
+                docs = store.similarity_search_by_vector(vec, k=2)
+                if docs:
+                    contexts.append("\n\n---\n\n".join(d.page_content for d in docs))
+        else:
+            for q in risk_queries:
+                ctx = retriever.get_context_string(q, k=2)
+                if ctx:
+                    contexts.append(ctx)
 
         combined_context = "\n\n---\n\n".join(contexts) if contexts else ""
 
@@ -350,10 +360,11 @@ def law_search_node(state: GraphState) -> dict:
         return {"error": "No case description for law search."}
 
     try:
-        # Primary: Indian law statutes
+        # Primary: Indian law statutes — SINGLE FAISS search reused for both cards & LLM context
         law_idx = _get_law_index()
-        results = law_idx.search_laws(desc, k=8)
-        context = law_idx.get_context_for_llm(desc, k=6)
+        raw_results = law_idx.search(desc, k=8)
+        results = law_idx.search_laws_from_results(raw_results)
+        context = law_idx.format_results_for_llm(raw_results[:6])
 
         # Label primary results as "Statute"
         for r in results:
@@ -364,7 +375,7 @@ def law_search_node(state: GraphState) -> dict:
         try:
             pol_idx = _get_pol_index()
             if pol_idx is not None:
-                pol_docs = pol_idx.search(desc, k=4)
+                pol_docs = pol_idx.similarity_search(desc, k=4)
                 if pol_docs:
                     pol_entries = []
                     for doc in pol_docs:
@@ -567,8 +578,11 @@ def run_full_analysis(
     Returns:
         Final GraphState dict with all analysis results.
     """
+    global _COMPILED_WORKFLOW
+    if _COMPILED_WORKFLOW is None:
+        _COMPILED_WORKFLOW = build_workflow()
     reset_retriever()
-    workflow = build_workflow()
+    workflow = _COMPILED_WORKFLOW
 
     initial_state: GraphState = {
         "input_data": input_data,
@@ -650,7 +664,10 @@ def run_case_research(case_description: str) -> Dict[str, Any]:
     Returns:
         Final state with retrieved_laws, case_analysis, etc.
     """
-    workflow = build_case_research_workflow()
+    global _COMPILED_CASE_WORKFLOW
+    if _COMPILED_CASE_WORKFLOW is None:
+        _COMPILED_CASE_WORKFLOW = build_case_research_workflow()
+    workflow = _COMPILED_CASE_WORKFLOW
 
     initial_state: GraphState = {
         "input_data": "",

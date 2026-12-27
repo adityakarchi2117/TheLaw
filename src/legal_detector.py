@@ -1,4 +1,4 @@
-﻿"""Legal detection using weighted keyword matching."""
+"""Legal detection using weighted keyword matching."""
 
 import re
 import logging
@@ -133,6 +133,14 @@ class LegalDetectionResult:
         }
 
 
+# Pre-compile all legal term regexes once at import time (avoids recompiling ~60 patterns per call)
+_COMPILED_TERMS: List[Tuple[str, str, float, re.Pattern[str]]] = [
+    (cat, term, weight, re.compile(r"\b" + re.escape(term) + r"\b"))
+    for cat, terms in LEGAL_TERMS_WEIGHTED.items()
+    for term, weight in terms.items()
+]
+
+
 def _normalize_text(text: str) -> str:
     """Normalize text for term matching."""
     text = text.lower()
@@ -145,18 +153,15 @@ def _find_terms(text: str) -> Tuple[List[str], Dict[str, float]]:
     normalized = _normalize_text(text)
     detected = []
     category_scores = {cat: 0.0 for cat in LEGAL_TERMS_WEIGHTED}
-    
-    for category, terms in LEGAL_TERMS_WEIGHTED.items():
-        for term, weight in terms.items():
-            # Use word boundary matching for more accuracy
-            pattern = r'\b' + re.escape(term) + r'\b'
-            matches = len(re.findall(pattern, normalized))
-            if matches > 0:
-                detected.append(term)
-                # Diminishing returns for repeated terms
-                effective_matches = min(matches, 3)
-                category_scores[category] += weight * effective_matches
-    
+
+    for category, term, weight, pattern in _COMPILED_TERMS:
+        matches = pattern.findall(normalized)
+        if matches:
+            detected.append(term)
+            # Diminishing returns for repeated terms
+            effective_matches = min(len(matches), 3)
+            category_scores[category] += weight * effective_matches
+
     return detected, category_scores
 
 

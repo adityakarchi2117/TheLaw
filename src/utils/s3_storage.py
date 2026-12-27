@@ -5,10 +5,20 @@ Usage:
 """
 
 import os
+import re
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+
+
+def _sanitize_s3_filename(filename: str) -> str:
+    """Strip directory components and restrict to safe filename characters."""
+    base = os.path.basename((filename or "document").replace("\\", "/"))
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", base).strip("._")
+    if not cleaned:
+        cleaned = "document"
+    return cleaned[:120]
 
 logger = logging.getLogger(__name__)
 
@@ -79,8 +89,7 @@ def upload_pdf_to_s3(
 
     bucket = _get_env("S3_BUCKET_NAME")
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    # Sanitize filename: replace spaces
-    safe_name = filename.replace(" ", "_")
+    safe_name = _sanitize_s3_filename(filename)
     key = f"{prefix}/{timestamp}_{safe_name}"
 
     try:
@@ -92,8 +101,8 @@ def upload_pdf_to_s3(
             ContentType="application/pdf",
             ServerSideEncryption="AES256",          # encrypt at rest
             Metadata={
-                "original-filename": filename,
-                "uploaded-at": datetime.utcnow().isoformat(),
+                "original-filename": safe_name,
+                "uploaded-at": datetime.now(timezone.utc).isoformat(),
             },
         )
         logger.info(f"Uploaded to s3://{bucket}/{key}")
@@ -131,7 +140,7 @@ def upload_docx_to_s3(
 
     bucket = _get_env("S3_BUCKET_NAME")
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    safe_name = filename.replace(" ", "_")
+    safe_name = _sanitize_s3_filename(filename)
     key = f"{prefix}/{timestamp}_{safe_name}"
 
     try:
@@ -143,8 +152,8 @@ def upload_docx_to_s3(
             ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             ServerSideEncryption="AES256",
             Metadata={
-                "original-filename": filename,
-                "uploaded-at": datetime.utcnow().isoformat(),
+                "original-filename": safe_name,
+                "uploaded-at": datetime.now(timezone.utc).isoformat(),
             },
         )
         logger.info(f"Uploaded DOCX to s3://{bucket}/{key}")
@@ -182,7 +191,7 @@ def upload_text_to_s3(
 
     bucket = _get_env("S3_BUCKET_NAME")
     timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
-    safe_name = filename.replace(" ", "_")
+    safe_name = _sanitize_s3_filename(filename)
     key = f"{prefix}/{timestamp}_{safe_name}"
 
     try:
@@ -194,8 +203,8 @@ def upload_text_to_s3(
             ContentType="text/plain; charset=utf-8",
             ServerSideEncryption="AES256",
             Metadata={
-                "original-filename": filename,
-                "uploaded-at": datetime.utcnow().isoformat(),
+                "original-filename": safe_name,
+                "uploaded-at": datetime.now(timezone.utc).isoformat(),
             },
         )
         logger.info(f"Uploaded text to s3://{bucket}/{key}")

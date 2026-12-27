@@ -5,7 +5,9 @@ retrieval chains.  Embeddings are cached per-model to avoid reloading.
 """
 
 import logging
-from typing import List, Optional
+import threading
+from collections import OrderedDict
+from typing import Dict, List, Optional
 from functools import lru_cache
 
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -17,6 +19,27 @@ logger = logging.getLogger(__name__)
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 DEFAULT_DEVICE = "cpu"
 DEFAULT_BATCH_SIZE = 64
+DEFAULT_QUERY_CACHE_SIZE = 2048
+
+_QUERY_CACHE: "OrderedDict[tuple[str, str], List[float]]" = OrderedDict()
+_QUERY_CACHE_LOCK = threading.Lock()
+_CACHE_HITS = 0
+_CACHE_MISSES = 0
+
+
+def get_embedding_cache_stats() -> Dict[str, int]:
+    """Return thread-safe query embedding cache hit/miss statistics."""
+    with _QUERY_CACHE_LOCK:
+        return {"size": len(_QUERY_CACHE), "hits": _CACHE_HITS, "misses": _CACHE_MISSES}
+
+
+def clear_embedding_cache() -> None:
+    """Clear the cached query embeddings."""
+    global _CACHE_HITS, _CACHE_MISSES
+    with _QUERY_CACHE_LOCK:
+        _QUERY_CACHE.clear()
+        _CACHE_HITS = 0
+        _CACHE_MISSES = 0
 
 
 @lru_cache(maxsize=4)
@@ -62,8 +85,23 @@ class EmbeddingPipeline:
         return self.model.embed_documents(texts)
 
     def embed_query(self, query: str) -> List[float]:
-        """Embed a single query string (optimised for retrieval queries)."""
-        return self.model.embed_query(query)
+        """Embed a single query string with a bounded LRU cache."""
+        global _CACHE_HITS, _CACHE_MISSES
+        key = (self.model_name, query)
+        with _QUERY_CACHE_LOCK:
+            cached = _QUERY_CACHE.get(key)
+            if cached is not None:
+                _QUERY_CACHE.move_to_end(key)
+                _CACHE_HITS += 1
+                return cached
+            _CACHE_MISSES += 1
+
+        vec = self.model.embed_query(query)
+        with _QUERY_CACHE_LOCK:
+            _QUERY_CACHE[key] = vec
+            if len(_QUERY_CACHE) > DEFAULT_QUERY_CACHE_SIZE:
+                _QUERY_CACHE.popitem(last=False)
+        return vec
 
     @property
     def dimension(self) -> int:

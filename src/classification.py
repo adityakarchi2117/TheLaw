@@ -6,7 +6,10 @@ each clause into a type and assign a local risk score BEFORE sending to LLM.
 Feature 1: Connect the Fine-tuned Clause Classifier.
 """
 
+import hashlib
 import logging
+import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Optional
 from functools import lru_cache
@@ -15,6 +18,14 @@ import torch
 from transformers import AutoTokenizer, AutoModelForSequenceClassification
 
 logger = logging.getLogger(__name__)
+
+_CLAUSE_CACHE: "OrderedDict[str, dict]" = OrderedDict()
+_CLAUSE_CACHE_LOCK = threading.Lock()
+_CLAUSE_CACHE_MAX = 2048
+
+
+def _clause_key(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 MODEL_DIR = Path(__file__).resolve().parent.parent / "models" / "finetuned_clause_classifier"
 
@@ -84,6 +95,13 @@ class ClassifierPipeline:
                 "risk_level": "Low",
             }
 
+        ck = _clause_key(text)
+        with _CLAUSE_CACHE_LOCK:
+            hit = _CLAUSE_CACHE.get(ck)
+            if hit is not None:
+                _CLAUSE_CACHE.move_to_end(ck)
+                return dict(hit)
+
         inputs = self._tokenizer(
             text,
             return_tensors="pt",
@@ -92,7 +110,7 @@ class ClassifierPipeline:
             max_length=256,
         )
 
-        with torch.no_grad():
+        with torch.inference_mode():
             outputs = self._model(**inputs)
 
         logits = outputs.logits
@@ -106,12 +124,17 @@ class ClassifierPipeline:
         )
         risk_info = CLAUSE_RISK_MAP.get(clause_type, DEFAULT_RISK)
 
-        return {
+        res = {
             "type": clause_type,
             "confidence": round(confidence, 4),
             "risk_score": risk_info["risk_score"],
             "risk_level": risk_info["risk_level"],
         }
+        with _CLAUSE_CACHE_LOCK:
+            _CLAUSE_CACHE[ck] = res
+            if len(_CLAUSE_CACHE) > _CLAUSE_CACHE_MAX:
+                _CLAUSE_CACHE.popitem(last=False)
+        return dict(res)
 
     def classify_batch(self, clauses: list[str]) -> list[dict]:
         """Classify multiple clauses.
@@ -127,15 +150,24 @@ class ClassifierPipeline:
         if not clauses:
             return []
 
-        # Filter out empty clauses
+        # Filter out empty clauses and serve cache hits without touching BERT
         results = []
         valid_indices = []
         valid_texts = []
+        valid_keys = []
 
         for i, text in enumerate(clauses):
             if text and len(text.strip()) >= 10:
+                ck = _clause_key(text)
+                with _CLAUSE_CACHE_LOCK:
+                    hit = _CLAUSE_CACHE.get(ck)
+                    if hit is not None:
+                        _CLAUSE_CACHE.move_to_end(ck)
+                        results.append((i, dict(hit)))
+                        continue
                 valid_indices.append(i)
                 valid_texts.append(text)
+                valid_keys.append(ck)
             else:
                 results.append((i, {
                     "type": "Unknown",
@@ -153,7 +185,7 @@ class ClassifierPipeline:
                 max_length=256,
             )
 
-            with torch.no_grad():
+            with torch.inference_mode():
                 outputs = self._model(**inputs)
 
             probs = torch.softmax(outputs.logits, dim=1)
@@ -168,12 +200,17 @@ class ClassifierPipeline:
                 )
                 risk_info = CLAUSE_RISK_MAP.get(clause_type, DEFAULT_RISK)
 
-                results.append((idx, {
+                res = {
                     "type": clause_type,
                     "confidence": round(confidence, 4),
                     "risk_score": risk_info["risk_score"],
                     "risk_level": risk_info["risk_level"],
-                }))
+                }
+                with _CLAUSE_CACHE_LOCK:
+                    _CLAUSE_CACHE[valid_keys[j]] = res
+                    if len(_CLAUSE_CACHE) > _CLAUSE_CACHE_MAX:
+                        _CLAUSE_CACHE.popitem(last=False)
+                results.append((idx, dict(res)))
 
         # Sort by original index and return just the dicts
         results.sort(key=lambda x: x[0])

@@ -87,7 +87,8 @@ class LawIndexBuilder:
         self._store = FAISS.load_local(
             str(load_path), embeddings, allow_dangerous_deserialization=True
         )
-        self._laws = load_all_laws()
+        # Lazy: avoid re-parsing all 12 JSON/TXT statute files when loading prebuilt index
+        self._laws = None
         logger.info(f"Law index loaded from {load_path}")
         return self
 
@@ -104,33 +105,21 @@ class LawIndexBuilder:
         if not self.is_ready:
             self.build_index()
 
-        results = self._store.similarity_search_with_score(query, k=k)
+        # Route through EmbeddingPipeline's bounded LRU query cache instead of re-embedding
+        vec = self.embedder.embed_query(query)
+        results = self._store.similarity_search_with_score_by_vector(vec, k=k)
         return results
 
-    def search_laws(
-        self,
-        query: str,
-        k: int = 5,
-    ) -> List[Dict[str, Any]]:
-        """Search and return structured law results with confidence scores.
-
-        Returns a list of dicts with all law metadata plus a confidence score.
-        """
-        results = self.search(query, k=k)
-
+    def search_laws_from_results(self, results: List[Tuple[Document, float]]) -> List[Dict[str, Any]]:
+        """Convert (Document, score) search tuples into structured law result dicts."""
         if not results:
             return []
 
-        # Normalize scores to 0-1 confidence (FAISS L2: lower = better)
-        max_score = max(score for _, score in results) if results else 1.0
-        min_score = min(score for _, score in results) if results else 0.0
-        score_range = max_score - min_score if max_score != min_score else 1.0
-
+        max_score = max(score for _, score in results)
         structured = []
         for doc, score in results:
-            # Convert L2 distance to confidence (invert and normalize)
             confidence = max(0.0, 1.0 - (score / (max_score + 0.1)))
-            confidence = round(confidence, 3)
+            confidence = round(float(confidence), 3)
 
             meta = doc.metadata
             structured.append({
@@ -146,20 +135,27 @@ class LawIndexBuilder:
                 "cognizable": meta.get("cognizable", True),
                 "category": meta.get("category", ""),
                 "confidence": confidence,
-                "relevance_score": round(score, 4),
+                "relevance_score": round(float(score), 4),
                 "full_text": doc.page_content,
             })
 
         return structured
 
-    def get_context_for_llm(self, query: str, k: int = 5) -> str:
-        """Get a formatted context string for the LLM explanation chain."""
-        results = self.search(query, k=k)
+    def search_laws(
+        self,
+        query: str,
+        k: int = 5,
+    ) -> List[Dict[str, Any]]:
+        """Search and return structured law results with confidence scores."""
+        return self.search_laws_from_results(self.search(query, k=k))
+
+    def format_results_for_llm(self, results: List[Tuple[Document, float]]) -> str:
+        """Format already-retrieved (Document, score) tuples into LLM context string."""
         if not results:
             return "No relevant law sections found."
 
         parts = []
-        for i, (doc, score) in enumerate(results, 1):
+        for i, (doc, _score) in enumerate(results, 1):
             meta = doc.metadata
             parts.append(
                 f"--- Law {i} ---\n"
@@ -175,12 +171,22 @@ class LawIndexBuilder:
             )
         return "\n".join(parts)
 
+    def get_context_for_llm(self, query: str, k: int = 5) -> str:
+        """Get a formatted context string for the LLM explanation chain."""
+        return self.format_results_for_llm(self.search(query, k=k))
+
     def stats(self) -> Dict[str, Any]:
-        """Return index statistics."""
+        """Return index statistics without forcing a full corpus re-parse."""
+        if self._laws is not None:
+            count = len(self._laws)
+        elif self._store is not None and hasattr(self._store, "index"):
+            count = int(self._store.index.ntotal)
+        else:
+            count = 0
         return {
             "index_ready": self.is_ready,
             "index_path": str(self.index_dir),
-            "law_count": len(self._laws) if self._laws else 0,
+            "law_count": count,
             "index_exists_on_disk": (self.index_dir / "index.faiss").exists(),
         }
 

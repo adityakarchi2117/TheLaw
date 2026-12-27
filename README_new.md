@@ -2899,9 +2899,9 @@ And the outcome is the worst this product can produce: not a crash, not a wrong 
 
 | Mitigation | Status |
 |-----------|--------|
-| Context delimitation / labelling untrusted regions | 🧪 Implemented & evaluated in `eval/security_guards.py` (`delimit_untrusted()` with tag-breakout escaping); **not yet wired into `src/chains/*` or `streamlit_app.py`** |
-| Instruction-vs-data separation in the prompt | 🧪 Implemented & evaluated in `eval/security_guards.py` (`harden_system_prompt()`); **not yet wired into `src/chains/*`** |
-| Output verification / payload redaction | 🧪 Implemented & evaluated in `eval/security_guards.py` (`check_and_sanitize_output()` — override echoes, fake system notices, forced risk-free verdicts, disallowed URLs, dynamic forced tokens); **not yet wired into `streamlit_app.py`** |
+| Context delimitation / labelling untrusted regions | ✅ Implemented & wired into FastAPI v1 (`src/api/`) and `streamlit_app.py` via `LocalRAGSecurityGateway` (`eval/security_guards.py`: `delimit_untrusted()` with tag-breakout escaping) |
+| Instruction-vs-data separation in the prompt | ✅ Implemented & wired into FastAPI v1 (`harden_system_prompt()` in `src/security/ai_gateway.py`) |
+| Output verification / payload redaction | ✅ Implemented & wired into FastAPI v1 and `streamlit_app.py` (`check_and_sanitize_output()` + `mask_sensitive_output()` — override echoes, fake system notices, forced risk-free verdicts, disallowed URLs, dynamic forced tokens, secret/PII masking) |
 | Injection screening during preprocessing | ❌ Not implemented in `preprocessing.py` |
 | Invisible / zero-width / off-canvas text detection | ❌ Not implemented |
 | Prompt-injection benchmark | ✅ 14 attacks (10 indirect, 4 direct) in `eval/attacks.py` → `results/security.md` (`9/14 [64.3%] → 0/14 [0.0%]` in `MOCK_LLM=1` echo mode; supports `--mode live`) |
@@ -3446,7 +3446,9 @@ A non-invasive **evaluation and security harness** is now implemented in `eval/`
 - **Corpus parsing gaps:** Inspection confirmed the TXT parser indexed only 30 sections for `ITA` (missing later sections such as 43/66/79), and omitted sections such as `ICA 73`, `COI 226`, and `CrPC 41A`. Golden questions cover only indexed sections.
 - **Embedding-only cache risk:** Near-miss offence `IPC-307` (attempt to murder) scored `0.961` cosine similarity against `IPC-302` (murder) — higher than all 6 true paraphrases (`0.752–0.910`). Production caching needs section/entity-aware keys.
 - **Mock vs live LLM:** `eval/judge.py` and `eval/attacks.py` support `--mode live` against Groq/Gemini; current `results/` files reflect offline `--mode mock` runs.
-- **UI integration status:** Guards, reranker, and semantic cache are currently evaluated in `eval/` and have **not yet been wired into `streamlit_app.py`**.
+- **UI integration status:** Auth/RBAC (Sign-In/Register gate, Sign Out), encrypted document validation & storage, PII redaction, prompt-injection warnings, output sanitization, and the admin-only `🛡️ Security Admin` tab are now wired directly into `streamlit_app.py` (as well as FastAPI v1 in `src/api/`). Cross-encoder reranking and semantic caching remain in `eval/`.
+- **Enterprise security layer & benchmark (`results/security_benchmark.md`):** 58 passing automated tests locally (34 eval + 20 security + 4 performance regression tests); unauthorized/cross-tenant requests blocked `0/6 → 6/6 (100.0%)`, prompt-injection success (`MOCK_LLM=1` echo) `9/14 (64.3%) → 0/14 (0.0%)`, synthetic PII leakage `5/5 (100.0%) → 0/5 (0.0%)`, audit hash chain `VALID`, and P50/P95 latency `0.81/1.21 ms` baseline vs `29.75/70.85 ms` hardened FastAPI (`+28.95 ms` P50 overhead).
+- **Performance optimizations & benchmarks (`PERFORMANCE_BENCHMARKS.md`, `benchmarks/`):** warm Contract Analysis `505.65 → 73.23 ms` (**-85.5%** P50), warm Case Research `35.27 → 13.85 ms` (**-60.7%**), warm statute search `10.80 → 0.18 ms` (**-98.3%**), API `/laws/search` `15.29 → 4.98 ms` (**-67.4%**), cached BERT batch `370.69 → 0.014 ms`, cold law-index load `11,041.47 → 7,949.40 ms` (**-28.0%**), `legal_detect` `2.60 → 1.41 ms` (**-45.9%**), and peak benchmark RSS `1,860.09 → 1,037.51 MB` (**-44.2%**).
 
 ## 24.2 What is testable today, and what is not
 
@@ -3659,7 +3661,7 @@ Grouped by kind. Every entry is either documented, or a direct consequence of do
 
 | Limitation | Detail |
 |-----------|--------|
-| **Prompt-injection guards not yet wired into UI** | 3-layer guards are built and benchmarked in `eval/security_guards.py` (`9/14 → 0/14` in mock echo mode), but `src/chains/*` and `streamlit_app.py` are still unguarded ([§17.4](#174-prompt-injection)) |
+| **Live-LLM security validation pending** | Prompt-injection guards, PII redaction, auth/RBAC, encrypted storage, and output sanitization are wired into `src/api/` and `streamlit_app.py`, and benchmarked at `9/14 → 0/14` in `MOCK_LLM=1` echo mode; live Groq/Gemini runs (`--mode live`) are still required to measure semantic resistance ([§17.4](#174-prompt-injection)) |
 | **No authentication or isolation** | Shared S3 namespace; shared module-level retriever |
 | Document text leaves the machine | Groq always; S3 when configured. Inherent, documented, must be disclosed |
 | `.env` secrets | Appropriate locally, insufficient for hosted deployment |
@@ -3874,12 +3876,12 @@ Worth stating, because the tempting additions are not the valuable ones.
 
 | Aspect | Status | Notes |
 |--------|--------|-------|
-| Unit & harness tests | ✅ | 34 tests in `tests/` passing locally under `MOCK_LLM=1` |
-| Integration tests (offline) | ✅ | End-to-end mock-LLM LCEL/chain and FAISS retrieval metadata tests |
-| Evaluation harness / labelled sets | ✅ | `eval/` (`golden.json` 30 Qs, `human_labels.json` 15 Qs, 14 attacks, 20 cache Qs) + `results/*.md` |
+| Unit, harness, security & perf tests | ✅ | 58 tests in `tests/` passing locally under `MOCK_LLM=1` (34 eval + 20 security + 4 perf) |
+| Integration tests (offline) | ✅ | End-to-end mock-LLM LCEL/chain, FastAPI v1 OWASP API, and FAISS retrieval tests |
+| Evaluation & security harness | ✅ | `eval/` (`golden.json` 30 Qs, `human_labels.json` 15 Qs, 14 attacks, 20 cache Qs, security benchmark) + `results/*.md` |
 | Live-LLM judge & security run | ⏳ | `--mode live` implemented; awaiting run with API key |
 | Gate threshold calibration | ❌ | Not yet calibrated |
-| CI pipeline | ✅ | `.github/workflows/tests.yml` (`MOCK_LLM=1`, no secrets) |
+| CI & DevSecOps pipeline | ✅ | `.github/workflows/tests.yml` + `.github/workflows/devsecops.yml` (Bandit, Semgrep, Gitleaks, `pip-audit`, Checkov, Trivy, ZAP) |
 | Coverage measurement | ❌ | Not configured |
 
 ## 29.8 Operations

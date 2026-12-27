@@ -1,0 +1,44 @@
+services:
+  api:
+    build: .
+    command: ["uvicorn", "src.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      APP_ENV: development
+      MOCK_LLM: "1"
+      STORAGE_BACKEND: local
+      PII_POLICY: redact
+      SECURITY_DB_PATH: /app/data/security.db
+      LOCAL_STORAGE_DIR: /app/data/encrypted_docs
+    volumes:
+      - thelaw_data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  ui:
+    build: .
+    command: ["streamlit", "run", "streamlit_app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    ports:
+      - "127.0.0.1:8501:8501"
+    environment:
+      MOCK_LLM: "1"
+    depends_on:
+      - api
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: ["malware-scan"]
+    restart: unless-stopped
+
+volumes:
+  thelaw_data:

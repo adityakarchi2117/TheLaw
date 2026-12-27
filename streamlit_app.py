@@ -12,6 +12,7 @@ import os
 import uuid
 import tempfile
 import time
+import html
 import logging
 from pathlib import Path
 
@@ -33,6 +34,11 @@ try:
     PDF_EXPORT_AVAILABLE = True
 except ImportError:
     PDF_EXPORT_AVAILABLE = False
+
+# Enterprise Security Layer (IAM, RBAC, PII, AI Gateway, Encrypted Storage, Audit)
+from src.api.deps import build_container
+from src.security.config import get_security_settings
+from src.security.iam import AuthenticationError, ConflictError, SecurityError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -257,6 +263,84 @@ if "session_id" not in st.session_state:
 if "compare_result" not in st.session_state:
     st.session_state.compare_result = None
 
+# Security session state (JWT auth tokens & principal)
+if "access_token" not in st.session_state:
+    st.session_state.access_token = None
+if "refresh_token" not in st.session_state:
+    st.session_state.refresh_token = None
+
+
+@st.cache_resource
+def _get_security_container():
+    return build_container(get_security_settings())
+
+
+_sec = _get_security_container()
+
+
+def _resolve_principal():
+    tok = st.session_state.get("access_token")
+    if not tok:
+        return None
+    try:
+        return _sec.auth.verify_access_token(tok)
+    except AuthenticationError:
+        st.session_state.access_token = None
+        st.session_state.refresh_token = None
+        return None
+
+
+def _render_auth_gate():
+    st.markdown("""
+    <div class="hero">
+        <h1>⚖️ Legal AI Platform</h1>
+        <p>Security-hardened legal document intelligence — sign in to access your isolated workspace</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    tab_login, tab_register = st.tabs(["🔐 Sign In", "📝 Create Account"])
+
+    with tab_login:
+        with st.form("login_form"):
+            email = st.text_input("Email", key="login_email")
+            password = st.text_input("Password", type="password", key="login_password")
+            submitted = st.form_submit_button("Sign In", type="primary", use_container_width=True)
+        if submitted:
+            try:
+                tokens = _sec.auth.authenticate(email, password, client_ip="streamlit-local")
+                st.session_state.access_token = tokens["access_token"]
+                st.session_state.refresh_token = tokens["refresh_token"]
+                st.rerun()
+            except SecurityError as e:
+                st.error(f"⚠️ {e}")
+
+    with tab_register:
+        st.caption("Creates an isolated organization workspace. Passwords require 10+ chars with upper, lower, and digit.")
+        with st.form("register_form"):
+            reg_email = st.text_input("Work Email", key="reg_email")
+            reg_org = st.text_input("Organization / Firm Name", key="reg_org", value="My Workspace")
+            reg_role = st.selectbox("Role (first user in new workspace)", ["lawyer", "admin", "client"], key="reg_role")
+            reg_pw = st.text_input("Password", type="password", key="reg_password")
+            reg_submitted = st.form_submit_button("Create Account", type="primary", use_container_width=True)
+        if reg_submitted:
+            try:
+                _sec.auth.register_user(reg_email, reg_pw, role=reg_role, org_name=reg_org)
+                tokens = _sec.auth.authenticate(reg_email, reg_pw, client_ip="streamlit-local")
+                st.session_state.access_token = tokens["access_token"]
+                st.session_state.refresh_token = tokens["refresh_token"]
+                st.success("✅ Account created and signed in.")
+                st.rerun()
+            except SecurityError as e:
+                st.error(f"⚠️ {e}")
+
+    st.caption("🔒 Argon2id hashing · Short-lived JWTs · AES-256-GCM encrypted storage · SHA-256 hash-chained audit logs")
+    st.stop()
+
+
+principal = _resolve_principal()
+if principal is None:
+    _render_auth_gate()
+
 
 # =====================================================================
 # HELPER FUNCTIONS
@@ -274,7 +358,7 @@ def render_confidence_bar(confidence: float):
 def render_terms(terms: list):
     if not terms:
         return
-    pills = " ".join(f'<span class="term-pill">{t}</span>' for t in terms[:20])
+    pills = " ".join(f'<span class="term-pill">{html.escape(str(t))}</span>' for t in terms[:20])
     st.markdown(f'<div style="margin:0.5rem 0">{pills}</div>', unsafe_allow_html=True)
 
 
@@ -293,21 +377,100 @@ def check_rate_limit(count: int, max_count: int, label: str) -> bool:
     return True
 
 
-def execute_analysis(input_data, input_type: str):
-    """Execute the LangGraph workflow and cache the result."""
-    with st.spinner("🔄 Running full analysis pipeline (detect → embed → simplify → risk)…"):
+def execute_analysis(input_data, input_type: str, raw_bytes: bytes | None = None, filename: str = "document.txt"):
+    """Validate, encrypt, redact PII, guard prompt, and run the LangGraph workflow."""
+    sec_meta = {
+        "encrypted": False,
+        "sha256_prefix": "",
+        "storage_note": "session-only",
+        "pii_counts": {},
+        "injection_detected": False,
+        "output_flags": [],
+    }
+
+    # 1. File validation (magic bytes, zip-bomb, size, malware hook) & encrypted persistence
+    if raw_bytes is None and input_type == "text":
+        raw_bytes = str(input_data).encode("utf-8")
+    if raw_bytes is not None:
+        try:
+            up = _sec.documents.upload(principal, filename, raw_bytes, source="streamlit_ui")
+            sec_meta["encrypted"] = True
+            sec_meta["sha256_prefix"] = up["sha256"][:16]
+            sec_meta["storage_note"] = "encrypted_new"
+        except ConflictError:
+            import hashlib
+            sec_meta["encrypted"] = True
+            sec_meta["sha256_prefix"] = hashlib.sha256(raw_bytes).hexdigest()[:16]
+            sec_meta["storage_note"] = "encrypted_existing_duplicate"
+        except SecurityError as e:
+            st.error(f"🛑 Document rejected by security validation: {e}")
+            return None
+
+    # 2. Extract raw text before LLM so PII & injection controls run pre-submission
+    analysis_input = input_data
+    analysis_type = input_type
+    try:
+        from src.rag.loader import DocumentLoader, LoaderConfig
+        loader = DocumentLoader(LoaderConfig(max_pdf_pages=_sec.settings.max_pdf_pages))
+        extracted = loader.load(input_data, input_type)
+        _, sctx = _sec.gateway.sanitize_prompt_context("system", extracted, principal=principal)
+        if sctx.blocked:
+            st.error("🛑 Document blocked by PII policy before external LLM submission.")
+            return None
+        sec_meta["pii_counts"] = sctx.pii_counts
+        sec_meta["injection_detected"] = sctx.injection_detected
+        # Pass redacted text (strip outer delimiter so existing workflow chunks cleanly)
+        from eval.security_guards import UNTRUSTED_OPEN, UNTRUSTED_CLOSE
+        cleaned = sctx.text
+        if cleaned.startswith(UNTRUSTED_OPEN):
+            cleaned = cleaned[len(UNTRUSTED_OPEN):]
+        if cleaned.endswith(UNTRUSTED_CLOSE):
+            cleaned = cleaned[:-len(UNTRUSTED_CLOSE)]
+        analysis_input = cleaned.strip()
+        analysis_type = "text"
+    except Exception as e:
+        logger.warning(f"Pre-analysis security extraction skipped: {e}")
+
+    with st.spinner("🔄 Running secured analysis pipeline (validate → redact → embed → simplify → risk)…"):
         start = time.time()
         language = st.session_state.get("output_language", "English")
-        result = run_full_analysis(input_data, input_type, output_language=language)
+        result = run_full_analysis(analysis_input, analysis_type, output_language=language)
         total_ms = int((time.time() - start) * 1000)
         result["processing_time_ms"] = total_ms
+
+    # 3. Output leakage / prompt-injection sanitization
+    out_flags = []
+    for field in ("simplified_text", "risk_analysis"):
+        val = result.get(field, "")
+        if val and not val.startswith("["):
+            guarded = _sec.gateway.validate_output(
+                val,
+                untrusted_input=str(analysis_input),
+                principal=principal,
+            )
+            result[field] = guarded.text
+            out_flags.extend(guarded.flags)
+    sec_meta["output_flags"] = sorted(set(out_flags))
+    result["security"] = sec_meta
 
     st.session_state.analysis_result = result
     st.session_state.document_loaded = result.get("is_legal", False)
     st.session_state.chat_history = []
-    # Feature 9: Increment counter on success
     st.session_state.analysis_count += 1
     return result
+
+
+def run_secure_qa(question: str) -> str:
+    """Run contract Q&A with PII/injection sanitization on both input and output."""
+    _, qctx = _sec.gateway.sanitize_prompt_context("system", question, principal=principal)
+    if qctx.blocked:
+        return "🛑 Question blocked by PII policy."
+    raw_answer = run_qa(question)
+    guarded = _sec.gateway.validate_output(raw_answer, untrusted_input=question, principal=principal)
+    prefix = ""
+    if qctx.injection_detected:
+        prefix = "⚠️ *Prompt-injection pattern detected in question; output screened.*\n\n"
+    return prefix + guarded.text
 
 
 # =====================================================================
@@ -316,10 +479,21 @@ def execute_analysis(input_data, input_type: str):
 
 with st.sidebar:
     st.markdown("## ⚖️ Legal AI Platform")
+    st.caption(f"👤 **{principal.email}**  \nRole: `{principal.role}`")
+    if st.button("🚪 Sign Out", use_container_width=True, key="sign_out_btn"):
+        _sec.auth.logout(st.session_state.access_token or "", st.session_state.refresh_token)
+        st.session_state.access_token = None
+        st.session_state.refresh_token = None
+        st.session_state.analysis_result = None
+        st.session_state.chat_history = []
+        st.session_state.document_loaded = False
+        st.rerun()
     st.markdown("---")
 
     st.markdown("### 🔀 Select Product")
     mode_options = ["📄 Document Simplifier", "🔍 Case Research Assistant", "⚖️ Compare Contracts"]
+    if principal.role == "admin":
+        mode_options.append("🛡️ Security Admin")
     current_idx = mode_options.index(st.session_state.app_mode) if st.session_state.app_mode in mode_options else 0
     mode = st.radio(
         "Choose your tool:",
@@ -528,6 +702,13 @@ elif st.session_state.app_mode == "🔍 Case Research Assistant":
         <p>Describe your legal case — AI searches Indian laws (IPC, CrPC, Evidence Act) and explains applicable sections</p>
     </div>
     """, unsafe_allow_html=True)
+elif st.session_state.app_mode == "🛡️ Security Admin":
+    st.markdown("""
+    <div class="hero">
+        <h1>🛡️ Security Admin Dashboard</h1>
+        <p>Tenant-scoped alerts, SHA-256 audit hash-chain verification, and retention controls</p>
+    </div>
+    """, unsafe_allow_html=True)
 else:
     st.markdown("""
     <div class="hero">
@@ -591,7 +772,7 @@ if st.session_state.app_mode == "📄 Document Simplifier":
         elif not check_rate_limit(st.session_state.analysis_count, MAX_ANALYSES_PER_SESSION, "analyses"):
             pass  # Rate limit hit — message already shown
         else:
-            execute_analysis(user_text, "text")
+            execute_analysis(user_text, "text", raw_bytes=user_text.encode("utf-8"), filename="pasted_contract.txt")
 
     if analyze_pdf_btn and uploaded_file:
         if not check_rate_limit(st.session_state.analysis_count, MAX_ANALYSES_PER_SESSION, "analyses"):
@@ -602,7 +783,7 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 tmp.write(file_bytes)
                 tmp_path = tmp.name
             try:
-                execute_analysis(tmp_path, "pdf")
+                execute_analysis(tmp_path, "pdf", raw_bytes=file_bytes, filename=uploaded_file.name)
             finally:
                 os.unlink(tmp_path)
 
@@ -615,7 +796,7 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 tmp.write(docx_bytes)
                 tmp_path = tmp.name
             try:
-                execute_analysis(tmp_path, "docx")
+                execute_analysis(tmp_path, "docx", raw_bytes=docx_bytes, filename=uploaded_docx.name)
             finally:
                 os.unlink(tmp_path)
 
@@ -656,6 +837,27 @@ if st.session_state.app_mode == "📄 Document Simplifier":
         if explanation:
             st.info(explanation)
 
+        sec_info = result.get("security") or {}
+        if sec_info:
+            sc1, sc2, sc3 = st.columns(3)
+            with sc1:
+                if sec_info.get("encrypted"):
+                    st.success(f"🔒 Encrypted (SHA-256: `{sec_info.get('sha256_prefix', '')}…`)")
+            with sc2:
+                pii_counts = sec_info.get("pii_counts") or {}
+                if pii_counts:
+                    summary = ", ".join(f"{k}: {v}" for k, v in sorted(pii_counts.items()))
+                    st.warning(f"🕶️ PII Redacted: {summary}")
+                else:
+                    st.caption("🕶️ PII Check: None detected")
+            with sc3:
+                if sec_info.get("injection_detected"):
+                    st.error("🚨 Prompt-injection pattern detected & delimited")
+                elif sec_info.get("output_flags"):
+                    st.warning(f"🛡️ Output Guard: {', '.join(sec_info['output_flags'])}")
+                else:
+                    st.success("🛡️ Injection / Output Guard: Clean")
+
         terms = result.get("detected_terms", [])
         if terms:
             with st.expander("🏷️ Detected Legal Terms", expanded=False):
@@ -675,10 +877,12 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 st.markdown("### ✨ Simplified Version")
                 st.markdown(simplified)
 
-                # Feature 6: PDF Export
+                # Feature 6: PDF Export (cached in session_state to avoid regenerating on every rerun)
                 if PDF_EXPORT_AVAILABLE:
                     try:
-                        pdf_bytes = generate_analysis_report(result)
+                        if "pdf_report_bytes" not in result:
+                            result["pdf_report_bytes"] = generate_analysis_report(result)
+                        pdf_bytes = result["pdf_report_bytes"]
                         st.download_button(
                             "📄 Download Full PDF Report",
                             data=pdf_bytes,
@@ -724,22 +928,22 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 from src.chains.clause_chain import simplify_clauses_batch
 
                 raw_text = result.get("raw_text", "")
-                clauses = segment_into_clauses(raw_text)
+                if "cached_clauses" not in result:
+                    clauses = segment_into_clauses(raw_text)
+                    if clauses:
+                        classifier = get_classifier()
+                        clause_texts = [c["text"] for c in clauses]
+                        classifications = classifier.classify_batch(clause_texts)
+                        for clause, clf in zip(clauses, classifications):
+                            clause["type"] = clf["type"]
+                            clause["risk_level"] = clf["risk_level"]
+                            clause["risk_score"] = clf["risk_score"]
+                            clause["confidence"] = clf["confidence"]
+                    result["cached_clauses"] = clauses
+                clauses = result["cached_clauses"]
 
                 if clauses:
                     st.markdown("### 📋 Clause Breakdown")
-
-                    # Classify clauses
-                    classifier = get_classifier()
-                    clause_texts = [c["text"] for c in clauses]
-                    classifications = classifier.classify_batch(clause_texts)
-
-                    # Merge classifications into clause dicts
-                    for clause, clf in zip(clauses, classifications):
-                        clause["type"] = clf["type"]
-                        clause["risk_level"] = clf["risk_level"]
-                        clause["risk_score"] = clf["risk_score"]
-                        clause["confidence"] = clf["confidence"]
 
                     # Filter controls
                     fcol1, fcol2 = st.columns([1, 1])
@@ -816,7 +1020,7 @@ if st.session_state.app_mode == "📄 Document Simplifier":
 
                 with st.chat_message("assistant"):
                     with st.spinner("Searching document…"):
-                        answer = run_qa(question)
+                        answer = run_secure_qa(question)
                     st.markdown(answer)
 
                 st.session_state.chat_history.append({
@@ -837,12 +1041,69 @@ if st.session_state.app_mode == "📄 Document Simplifier":
                 with cols[i]:
                     if st.button(sq, key=f"sq_{i}", use_container_width=True):
                         with st.spinner("Searching document…"):
-                            answer = run_qa(sq)
+                            answer = run_secure_qa(sq)
                         st.session_state.chat_history.append({
                             "question": sq,
                             "answer": answer,
                         })
                         st.rerun()
+
+
+# =====================================================================
+# MODE: SECURITY ADMIN DASHBOARD (admin role only)
+# =====================================================================
+
+elif st.session_state.app_mode == "🛡️ Security Admin":
+    if principal.role != "admin":
+        st.error("Administrator role required.")
+        st.stop()
+
+    import pandas as pd
+
+    valid, bad_seq, total = _sec.audit.verify_chain()
+    alerts = _sec.audit.detect_suspicious_activity(org_id=principal.org_id, window_minutes=60)
+
+    a1, a2, a3 = st.columns(3)
+    a1.metric("Audit Records", total)
+    a2.metric("Hash Chain Integrity", "VALID" if valid else f"TAMPERED (seq {bad_seq})")
+    a3.metric("Active Alerts (60m)", len(alerts))
+
+    if not valid:
+        st.error(f"CRITICAL: Audit hash chain failed at seq={bad_seq}.")
+
+    if st.button("🧹 Purge Expired Documents", use_container_width=False):
+        purged = _sec.documents.purge_expired(principal)
+        st.success(f"Purged {purged} expired document(s).")
+
+    st.subheader("Active Security Alerts (60m)")
+    if alerts:
+        st.dataframe(pd.DataFrame(alerts), use_container_width=True)
+    else:
+        st.success("No suspicious activity rules triggered.")
+
+    st.subheader("Tenant Audit Event Explorer")
+    sev = st.selectbox("Filter severity", ["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"], key="admin_sev_filter")
+    events = _sec.audit.query_events(
+        org_id=principal.org_id,
+        severity=None if sev == "ALL" else sev,
+        limit=100,
+    )
+    if events:
+        st.dataframe(pd.DataFrame([
+            {
+                "seq": e["seq"],
+                "timestamp": e["timestamp"],
+                "severity": e["severity"],
+                "event_type": e["event_type"],
+                "outcome": e["outcome"],
+                "actor_id": e["actor_id"],
+                "correlation_id": e["correlation_id"],
+                "hash_prefix": e["entry_hash"][:12],
+            }
+            for e in events
+        ]), use_container_width=True)
+    else:
+        st.info("No audit events recorded for this organization yet.")
 
 
 # =====================================================================

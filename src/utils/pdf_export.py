@@ -8,6 +8,7 @@ import logging
 from datetime import datetime
 from typing import Optional
 from io import BytesIO
+from xml.sax.saxutils import escape as xml_escape
 
 logger = logging.getLogger(__name__)
 
@@ -198,17 +199,16 @@ def generate_analysis_report(result: dict, filename: str = "analysis_report.pdf"
                 continue
             # Handle markdown headings
             if para.startswith("##"):
-                clean = para.lstrip("#").strip()
+                clean = xml_escape(para.lstrip("#").strip())
                 elements.append(Paragraph(f"<b>{clean}</b>", styles["SectionHeading"]))
             elif para.startswith("- ") or para.startswith("* "):
                 # Bullet points
                 for line in para.split("\n"):
-                    line = line.lstrip("- *").strip()
+                    line = xml_escape(line.lstrip("- *").strip())
                     if line:
                         elements.append(Paragraph(f"• {line}", styles["BodyText2"]))
             else:
-                # Escape XML special chars for reportlab
-                safe = para.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                safe = xml_escape(para)
                 elements.append(Paragraph(safe, styles["BodyText2"]))
 
         elements.append(PageBreak())
@@ -225,15 +225,15 @@ def generate_analysis_report(result: dict, filename: str = "analysis_report.pdf"
             if not para:
                 continue
             if para.startswith("##"):
-                clean = para.lstrip("#").strip()
+                clean = xml_escape(para.lstrip("#").strip())
                 elements.append(Paragraph(f"<b>{clean}</b>", styles["SectionHeading"]))
             elif para.startswith("- ") or para.startswith("* "):
                 for line in para.split("\n"):
-                    line = line.lstrip("- *").strip()
+                    line = xml_escape(line.lstrip("- *").strip())
                     if line:
                         elements.append(Paragraph(f"• {line}", styles["BodyText2"]))
             else:
-                safe = para.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                safe = xml_escape(para)
                 elements.append(Paragraph(safe, styles["BodyText2"]))
 
         elements.append(PageBreak())
@@ -250,7 +250,7 @@ def generate_analysis_report(result: dict, filename: str = "analysis_report.pdf"
         rows = []
         row = []
         for term in terms:
-            row.append(term)
+            row.append(xml_escape(str(term)))
             if len(row) == cols:
                 rows.append(row)
                 row = []
@@ -345,11 +345,11 @@ def generate_case_report(case_result: dict, filename: str = "case_report.pdf") -
         data = [header]
         for law in retrieved_laws:
             data.append([
-                str(law.get("section", "N/A")),
-                str(law.get("act_name", "N/A"))[:20],
-                str(law.get("crime", "N/A"))[:30],
-                str(law.get("punishment", "N/A"))[:30],
-                str(law.get("bailable", "N/A")),
+                xml_escape(str(law.get("section", "N/A"))),
+                xml_escape(str(law.get("act_name", "N/A"))[:20]),
+                xml_escape(str(law.get("crime", "N/A"))[:30]),
+                xml_escape(str(law.get("punishment", "N/A"))[:30]),
+                xml_escape(str(law.get("bailable", "N/A"))),
             ])
 
         table = Table(data, colWidths=[2 * cm, 3.5 * cm, 4.5 * cm, 4.5 * cm, 2 * cm])
@@ -380,15 +380,15 @@ def generate_case_report(case_result: dict, filename: str = "case_report.pdf") -
             if not para:
                 continue
             if para.startswith("##"):
-                clean = para.lstrip("#").strip()
+                clean = xml_escape(para.lstrip("#").strip())
                 elements.append(Paragraph(f"<b>{clean}</b>", styles["SectionHeading"]))
             elif para.startswith("- ") or para.startswith("* "):
                 for line in para.split("\n"):
-                    line = line.lstrip("- *").strip()
+                    line = xml_escape(line.lstrip("- *").strip())
                     if line:
                         elements.append(Paragraph(f"• {line}", styles["BodyText2"]))
             else:
-                safe = para.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                safe = xml_escape(para)
                 elements.append(Paragraph(safe, styles["BodyText2"]))
 
     # Footer
