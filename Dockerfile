@@ -28,6 +28,8 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=builder /install /usr/local
+# Upgrade vulnerable packaging tools inherited from the base image and builder.
+RUN python -m pip install --no-cache-dir --upgrade "jaraco.context>=6.1.0" "wheel>=0.46.2"
 COPY --chown=thelaw:thelaw src/ ./src/
 COPY --chown=thelaw:thelaw eval/ ./eval/
 COPY --chown=thelaw:thelaw streamlit_app.py ./streamlit_app.py
