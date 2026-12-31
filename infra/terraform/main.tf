@@ -677,6 +677,18 @@ resource "aws_db_subnet_group" "main" {
   subnet_ids = [aws_subnet.private_a.id, aws_subnet.private_b.id]
 }
 
+resource "aws_db_parameter_group" "main" {
+  count  = var.enable_rds ? 1 : 0
+  name   = "${local.name_prefix}-postgres"
+  family = "postgres16"
+
+  parameter {
+    name         = "log_min_duration_statement"
+    value        = "1000"
+    apply_method = "immediate"
+  }
+}
+
 resource "aws_db_instance" "main" {
   count                               = var.enable_rds ? 1 : 0
   identifier                          = "${local.name_prefix}-postgres"
@@ -695,6 +707,7 @@ resource "aws_db_instance" "main" {
   username                            = var.db_username
   manage_master_user_password         = true
   db_subnet_group_name                = aws_db_subnet_group.main[0].name
+  parameter_group_name                = aws_db_parameter_group.main[0].name
   iam_database_authentication_enabled = true
 }
 
