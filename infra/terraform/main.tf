@@ -111,6 +111,24 @@ resource "aws_s3_bucket_lifecycle_configuration" "access_logs" {
   }
 }
 
+resource "aws_s3_bucket_policy" "access_logs_tls_only" {
+  bucket = aws_s3_bucket.access_logs.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource = [
+        aws_s3_bucket.access_logs.arn,
+        "${aws_s3_bucket.access_logs.arn}/*"
+      ]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+}
+
 resource "aws_s3_bucket" "documents" {
   bucket = "${local.name_prefix}-documents-${data.aws_caller_identity.current.account_id}"
 }
@@ -325,6 +343,17 @@ resource "aws_s3_bucket_policy" "cloudtrail" {
         Condition = {
           StringEquals = { "s3:x-amz-acl" = "bucket-owner-full-control" }
         }
+      },
+      {
+        Sid       = "DenyInsecureTransport"
+        Effect    = "Deny"
+        Principal = "*"
+        Action    = "s3:*"
+        Resource = [
+          aws_s3_bucket.cloudtrail.arn,
+          "${aws_s3_bucket.cloudtrail.arn}/*"
+        ]
+        Condition = { Bool = { "aws:SecureTransport" = "false" } }
       }
     ]
   })

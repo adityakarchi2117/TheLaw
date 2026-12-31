@@ -86,7 +86,6 @@ jobs:
           framework: terraform
           config_file: .checkov.yaml
           compact: true
-          quiet: true
           soft_fail: false
 
   container-trivy:
@@ -132,4 +131,5 @@ jobs:
         with:
           target: http://172.17.0.1:8000/api/v1/docs
           cmd_options: "-a -I"
+          allow_issue_writing: false
           fail_action: false

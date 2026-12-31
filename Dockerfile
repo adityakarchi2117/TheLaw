@@ -7,11 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /build
 COPY requirements.txt .
-# Install CPU-only PyTorch first to avoid ~2 GB CUDA wheels and cut build time
+# Install CPU-only PyTorch via extra-index-url (keeps PyPI available for dependencies)
 RUN pip install --prefix=/install --no-cache-dir --upgrade pip setuptools wheel \
-    && pip install --prefix=/install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu torch \
-    && pip install --prefix=/install --no-cache-dir -r requirements.txt \
-    fastapi==0.141.1 uvicorn==0.52.1 python-multipart==0.0.32 argon2-cffi==25.1.0 pyjwt==2.13.0 cryptography==50.0.0 httpx==0.28.1
+    && pip install --prefix=/install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
+    && pip install --prefix=/install --no-cache-dir -r requirements.txt
 
 FROM python:3.11-slim AS runtime
 

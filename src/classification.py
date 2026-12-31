@@ -68,8 +68,8 @@ class ClassifierPipeline:
             raise FileNotFoundError(f"Model directory not found: {path}")
 
         logger.info(f"Loading clause classifier from {path}")
-        self._tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True)
-        self._model = AutoModelForSequenceClassification.from_pretrained(str(path), local_files_only=True)
+        self._tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True)  # nosec B615
+        self._model = AutoModelForSequenceClassification.from_pretrained(str(path), local_files_only=True)  # nosec B615
         self._model.eval()
         self._loaded = True
         logger.info(f"Clause classifier loaded — {len(self._model.config.id2label)} classes")
