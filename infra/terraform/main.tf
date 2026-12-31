@@ -687,6 +687,12 @@ resource "aws_db_parameter_group" "main" {
     value        = "1000"
     apply_method = "immediate"
   }
+
+  parameter {
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "immediate"
+  }
 }
 
 resource "aws_db_instance" "main" {
