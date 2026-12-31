@@ -8,9 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /build
 COPY requirements.txt .
 # Install CPU-only PyTorch via extra-index-url (keeps PyPI available for dependencies)
-RUN pip install --prefix=/install --no-cache-dir --upgrade pip setuptools wheel \
-    && pip install --prefix=/install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
-    && pip install --prefix=/install --no-cache-dir -r requirements.txt
+# Keep the base pip module available while installing packages into the image prefix.
+RUN python -m pip install --prefix=/install --no-cache-dir --upgrade setuptools wheel \
+    && python -m pip install --prefix=/install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
+    && python -m pip install --prefix=/install --no-cache-dir -r requirements.txt
 
 FROM python:3.11-slim AS runtime
 

@@ -365,6 +365,37 @@ resource "aws_cloudwatch_log_group" "app" {
   kms_key_id        = aws_kms_key.data.arn
 }
 
+resource "aws_cloudwatch_log_group" "cloudtrail" {
+  name              = "/thelaw/${var.environment}/cloudtrail"
+  retention_in_days = 365
+  kms_key_id        = aws_kms_key.data.arn
+}
+
+resource "aws_iam_role" "cloudtrail_cloudwatch" {
+  name = "${local.name_prefix}-cloudtrail-cloudwatch-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "cloudtrail.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "cloudtrail_cloudwatch" {
+  name = "${local.name_prefix}-cloudtrail-cloudwatch-policy"
+  role = aws_iam_role.cloudtrail_cloudwatch.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource = "${aws_cloudwatch_log_group.cloudtrail.arn}:log-stream:${data.aws_caller_identity.current.account_id}_CloudTrail_*"
+    }]
+  })
+}
+
 resource "aws_cloudtrail" "main" {
   name                          = "${local.name_prefix}-trail"
   s3_bucket_name                = aws_s3_bucket.cloudtrail.id
@@ -372,8 +403,10 @@ resource "aws_cloudtrail" "main" {
   include_global_service_events = true
   is_multi_region_trail         = true
   kms_key_id                    = aws_kms_key.data.arn
+  cloud_watch_logs_group_arn    = "${aws_cloudwatch_log_group.cloudtrail.arn}:*"
+  cloud_watch_logs_role_arn     = aws_iam_role.cloudtrail_cloudwatch.arn
 
-  depends_on = [aws_s3_bucket_policy.cloudtrail]
+  depends_on = [aws_s3_bucket_policy.cloudtrail, aws_iam_role_policy.cloudtrail_cloudwatch]
 }
 
 resource "aws_sns_topic" "security_alerts" {
@@ -502,6 +535,39 @@ resource "aws_wafv2_web_acl" "api" {
   }
 }
 
+resource "aws_cloudwatch_log_group" "waf" {
+  count             = var.enable_waf ? 1 : 0
+  name              = "aws-waf-logs-${local.name_prefix}"
+  retention_in_days = 365
+  kms_key_id        = aws_kms_key.data.arn
+}
+
+resource "aws_cloudwatch_log_resource_policy" "waf" {
+  count       = var.enable_waf ? 1 : 0
+  policy_name = "${local.name_prefix}-waf-log-delivery"
+  policy_document = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "delivery.logs.amazonaws.com" }
+      Action    = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource  = "${aws_cloudwatch_log_group.waf[0].arn}:*"
+      Condition = {
+        StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id }
+        ArnLike      = { "aws:SourceArn" = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:*" }
+      }
+    }]
+  })
+}
+
+resource "aws_wafv2_web_acl_logging_configuration" "api" {
+  count                   = var.enable_waf ? 1 : 0
+  resource_arn            = aws_wafv2_web_acl.api[0].arn
+  log_destination_configs = [aws_cloudwatch_log_group.waf[0].arn]
+
+  depends_on = [aws_cloudwatch_log_resource_policy.waf]
+}
+
 # ---------------------------------------------------------------------
 # Network Segmentation (VPC, Private Subnets, S3 Gateway Endpoint)
 # ---------------------------------------------------------------------
@@ -624,6 +690,8 @@ resource "aws_db_instance" "main" {
   multi_az                            = false
   backup_retention_period             = 14
   deletion_protection                 = true
+  copy_tags_to_snapshot               = true
+  enabled_cloudwatch_logs_exports     = ["postgresql", "upgrade"]
   username                            = var.db_username
   manage_master_user_password         = true
   db_subnet_group_name                = aws_db_subnet_group.main[0].name

@@ -127,9 +127,10 @@ jobs:
           done
           curl -sf http://127.0.0.1:8000/health || (cat /tmp/api.log && exit 1)
       - name: OWASP ZAP baseline scan against local API
-        uses: zaproxy/action-baseline@v0.12.0
+        uses: zaproxy/action-baseline@v0.15.0
         with:
           target: http://172.17.0.1:8000/api/v1/docs
           cmd_options: "-a -I"
           allow_issue_writing: false
           fail_action: false
+          artifact_name: zap-scan
