@@ -3,66 +3,16 @@
 from __future__ import annotations
 
 import hmac
-from dataclasses import dataclass
 from typing import Callable, Optional
 
 from fastapi import Depends, Header, Request
 
-from src.security.ai_gateway import LocalRAGSecurityGateway, PolicyScopedSemanticCache
-from src.security.audit import AuditLogger
-from src.security.config import SecuritySettings
-from src.security.database import SecurityDatabase
-from src.security.documents import DocumentService, MalwareScanner
+from src.security.container import ServiceContainer, build_container
 from src.security.iam import (
-    AccessControl,
     AuthenticationError,
     AuthorizationError,
-    AuthService,
     Principal,
 )
-from src.security.storage import StorageBackend, build_storage_backend
-
-
-@dataclass
-class ServiceContainer:
-    settings: SecuritySettings
-    db: SecurityDatabase
-    audit: AuditLogger
-    auth: AuthService
-    access: AccessControl
-    storage: StorageBackend
-    documents: DocumentService
-    gateway: LocalRAGSecurityGateway
-    cache: Optional[PolicyScopedSemanticCache] = None
-
-
-def build_container(
-    settings: SecuritySettings,
-    *,
-    storage: Optional[StorageBackend] = None,
-    scanner: Optional[MalwareScanner] = None,
-) -> ServiceContainer:
-    db = SecurityDatabase(settings.db_path)
-    audit = AuditLogger(db)
-    auth = AuthService(db, audit, settings)
-    access = AccessControl(db, audit)
-    store = storage or build_storage_backend(settings)
-    docs = DocumentService(db, store, access, audit, settings, scanner=scanner)
-    gateway = LocalRAGSecurityGateway(
-        audit=audit,
-        pii_policy=settings.pii_policy,
-        max_input_chars=settings.max_llm_input_chars,
-    )
-    return ServiceContainer(
-        settings=settings,
-        db=db,
-        audit=audit,
-        auth=auth,
-        access=access,
-        storage=store,
-        documents=docs,
-        gateway=gateway,
-    )
 
 
 def get_container(request: Request) -> ServiceContainer:

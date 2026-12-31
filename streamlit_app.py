@@ -36,7 +36,7 @@ except ImportError:
     PDF_EXPORT_AVAILABLE = False
 
 # Enterprise Security Layer (IAM, RBAC, PII, AI Gateway, Encrypted Storage, Audit)
-from src.api.deps import build_container
+from src.security.container import build_container
 from src.security.config import get_security_settings
 from src.security.iam import AuthenticationError, ConflictError, SecurityError
 
