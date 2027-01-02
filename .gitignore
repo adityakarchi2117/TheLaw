@@ -54,10 +54,15 @@ Thumbs.db
 *.jsonl
 *.faiss
 *.pkl
-data/law_index/
+data/security.db*
+data/encrypted_docs/
 data/faiss_index/
 data/pile_of_law/
-data/legal_corpus/
+data/pile_of_law_index/
+!data/law_index/
+!data/law_index/index.faiss
+!data/law_index/index.pkl
+!data/legal_corpus/
 !data/samples/
 
 # Notebooks

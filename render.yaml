@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: thelaw-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    # IMPORTANT: Render Free tier (512 MB RAM) WILL OOM-kill PyTorch + embeddings
+    # + the spawned ProcessPoolExecutor worker (~1.1-1.5 GB RAM measured locally).
+    # Plan 'standard' (2 GB RAM) is a PAID plan — check Render pricing before creating.
+    plan: standard
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: SECURITY_DB_PATH
+        value: /app/storage/security.db
+      - key: LOCAL_STORAGE_DIR
+        value: /app/storage/encrypted_docs
+      - key: STORAGE_BACKEND
+        value: local
+      - key: PII_POLICY
+        value: redact
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: LLM_PROVIDER
+        value: auto
+      # Secrets — set ONLY in the Render dashboard, never commit values:
+      - key: JWT_SECRET_KEY
+        sync: false
+      - key: ENCRYPTION_MASTER_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+    # Optional persistent disk (mounted at /app/storage so it does NOT shadow
+    # the baked-in /app/data/law_index and /app/data/legal_corpus — PAID plan):
+    # disk:
+    #   name: thelaw-storage
+    #   mountPath: /app/storage
+    #   sizeGB: 1

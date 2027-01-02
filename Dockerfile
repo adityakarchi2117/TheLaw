@@ -1,4 +1,4 @@
-# Multi-stage hardened container for TheLaw API & Streamlit UI
+# Multi-stage hardened container for TheLaw FastAPI adapter (api_adapter)
 FROM python:3.11-slim AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -7,17 +7,23 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /build
 COPY requirements.txt .
-# Install CPU-only PyTorch via extra-index-url (keeps PyPI available for dependencies)
-# Keep the base pip module available while installing packages into the image prefix.
-RUN python -m pip install --prefix=/install --no-cache-dir --upgrade setuptools wheel \
-    && python -m pip install --prefix=/install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
-    && python -m pip install --prefix=/install --no-cache-dir -r requirements.txt
+# Use a dedicated venv so subsequent pip installs see torch+cpu and never pull CUDA wheels
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+RUN python -m pip install --no-cache-dir --upgrade setuptools "wheel>=0.46.2" "jaraco.context>=6.1.0" \
+    && python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu torch \
+    && python -m pip install --no-cache-dir -r requirements.txt \
+    && python -c "import torch; assert '+cpu' in torch.__version__, f'Expected CPU torch, got {torch.__version__}'; print('Verified:', torch.__version__)"
 
 FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    HOME=/home/thelaw
+    PATH="/opt/venv/bin:$PATH" \
+    HOME=/home/thelaw \
+    PORT=8000 \
+    SECURITY_DB_PATH=/app/storage/security.db \
+    LOCAL_STORAGE_DIR=/app/storage/encrypted_docs
 
 # Patch OS base packages and create dedicated non-root user
 RUN apt-get update \
@@ -27,20 +33,24 @@ RUN apt-get update \
     && useradd --system --uid 10001 --gid thelaw --create-home thelaw
 
 WORKDIR /app
-COPY --from=builder /install /usr/local
-# Upgrade vulnerable packaging tools inherited from the base image and builder.
-RUN python -m pip install --no-cache-dir --upgrade "jaraco.context>=6.1.0" "wheel>=0.46.2"
+COPY --from=builder /opt/venv /opt/venv
+
+# Application code, evaluation harness guards, model metadata/weights, and legal corpus/index
 COPY --chown=thelaw:thelaw src/ ./src/
+COPY --chown=thelaw:thelaw api_adapter/ ./api_adapter/
 COPY --chown=thelaw:thelaw eval/ ./eval/
+COPY --chown=thelaw:thelaw models/ ./models/
+COPY --chown=thelaw:thelaw data/legal_corpus/ ./data/legal_corpus/
+COPY --chown=thelaw:thelaw data/law_index/ ./data/law_index/
 COPY --chown=thelaw:thelaw streamlit_app.py ./streamlit_app.py
 COPY --chown=thelaw:thelaw .streamlit/ ./.streamlit/
 
-RUN mkdir -p /app/data/encrypted_docs && chown -R thelaw:thelaw /app/data
+RUN mkdir -p /app/storage/encrypted_docs && chown -R thelaw:thelaw /app/storage /app/data
 
 USER 10001:10001
-EXPOSE 8000 8501
+EXPOSE 8000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" || exit 1
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD python -c "import os, urllib.request; p = os.environ.get('PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{p}/health', timeout=3)" || exit 1
 
-CMD ["uvicorn", "src.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "exec uvicorn api_adapter.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1"]

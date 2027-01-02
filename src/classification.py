@@ -45,34 +45,86 @@ CLAUSE_RISK_MAP = {
 DEFAULT_RISK = {"risk_level": "Medium", "risk_score": 0.50}
 
 
+_KEYWORD_FALLBACK_RULES = (
+    ("Cap On Liability", ("unlimited liability", "limitation of liability", "aggregate liability", "indemnif", "consequential damages")),
+    ("Anti-Assignment", ("assignment", "assign this agreement", "transfer its rights", "terminate", "termination")),
+    ("Insurance", ("insurance", "insured", "policy limit")),
+    ("Audit Rights", ("audit", "inspect books", "records")),
+    ("License Grant", ("license", "intellectual property", "source code", "non-compete", "exclusive property")),
+    ("Agreement Date", ("effective date", "entered into on", "commencement date")),
+    ("Parties", ("between", "hereinafter", "client", "vendor", "party")),
+    ("Document Name", ("service agreement", "master services agreement", "non-disclosure agreement", "agreement")),
+)
+
+
+def _heuristic_classify(text: str) -> dict:
+    """Deterministic fallback used only when fine-tuned BERT weights are absent."""
+    lower = text.lower()
+    for label, keywords in _KEYWORD_FALLBACK_RULES:
+        if any(kw in lower for kw in keywords):
+            risk = CLAUSE_RISK_MAP.get(label, DEFAULT_RISK)
+            return {
+                "type": label,
+                "confidence": 0.55,
+                "risk_score": risk["risk_score"],
+                "risk_level": risk["risk_level"],
+            }
+    return {
+        "type": "General",
+        "confidence": 0.35,
+        "risk_score": DEFAULT_RISK["risk_score"],
+        "risk_level": DEFAULT_RISK["risk_level"],
+    }
+
+
 class ClassifierPipeline:
-    """BERT-based clause classifier with risk scoring."""
+    """BERT-based clause classifier with risk scoring and graceful fallback."""
 
     def __init__(self, model_dir: Optional[str] = None):
         self._model_dir = Path(model_dir) if model_dir else MODEL_DIR
         self._tokenizer = None
         self._model = None
         self._loaded = False
+        self._fallback_mode = False
 
     @property
     def is_loaded(self) -> bool:
         return self._loaded
 
+    @property
+    def using_fallback(self) -> bool:
+        return self._fallback_mode
+
     def load_model(self, model_dir: Optional[str] = None) -> None:
-        """Load tokenizer + model once. Idempotent."""
+        """Load tokenizer + model once. Falls back cleanly if weights are missing."""
         if self._loaded:
             return
 
         path = Path(model_dir) if model_dir else self._model_dir
-        if not path.exists():
-            raise FileNotFoundError(f"Model directory not found: {path}")
+        has_weights = path.exists() and (
+            (path / "model.safetensors").exists() or (path / "pytorch_model.bin").exists()
+        )
+        if not has_weights:
+            logger.warning(
+                "Fine-tuned BERT weights not found in %s; using heuristic fallback classifier.",
+                path,
+            )
+            self._fallback_mode = True
+            self._loaded = True
+            return
 
         logger.info(f"Loading clause classifier from {path}")
-        self._tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True)  # nosec B615
-        self._model = AutoModelForSequenceClassification.from_pretrained(str(path), local_files_only=True)  # nosec B615
-        self._model.eval()
-        self._loaded = True
-        logger.info(f"Clause classifier loaded — {len(self._model.config.id2label)} classes")
+        try:
+            self._tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True)  # nosec B615
+            self._model = AutoModelForSequenceClassification.from_pretrained(str(path), local_files_only=True)  # nosec B615
+            self._model.eval()
+            self._fallback_mode = False
+            self._loaded = True
+            logger.info(f"Clause classifier loaded — {len(self._model.config.id2label)} classes")
+        except Exception as e:
+            logger.warning("Failed to load BERT weights (%s); using heuristic fallback classifier.", e)
+            self._fallback_mode = True
+            self._loaded = True
 
     def _ensure_loaded(self) -> None:
         """Lazy-load model if not already loaded."""
@@ -94,6 +146,9 @@ class ClassifierPipeline:
                 "risk_score": 0.0,
                 "risk_level": "Low",
             }
+
+        if self._fallback_mode:
+            return _heuristic_classify(text)
 
         ck = _clause_key(text)
         with _CLAUSE_CACHE_LOCK:
@@ -158,6 +213,9 @@ class ClassifierPipeline:
 
         for i, text in enumerate(clauses):
             if text and len(text.strip()) >= 10:
+                if self._fallback_mode:
+                    results.append((i, _heuristic_classify(text)))
+                    continue
                 ck = _clause_key(text)
                 with _CLAUSE_CACHE_LOCK:
                     hit = _CLAUSE_CACHE.get(ck)
