@@ -3,15 +3,17 @@ services:
     name: thelaw-api
     runtime: docker
     dockerfilePath: ./Dockerfile
-    # IMPORTANT: Render Free tier (512 MB RAM) WILL OOM-kill PyTorch + embeddings
-    # + the spawned ProcessPoolExecutor worker (~1.1-1.5 GB RAM measured locally).
-    # Plan 'standard' (2 GB RAM) is a PAID plan — check Render pricing before creating.
-    plan: standard
+    # Free tier ($0, 512 MB RAM, cold starts after idle, ephemeral disk).
+    # LOW_MEMORY_MODE=1 runs jobs in-process with lexical corpus search + heuristic
+    # clause classification so PyTorch/sentence-transformers/FAISS stay unloaded.
+    plan: free
     healthCheckPath: /health
     autoDeploy: true
     envVars:
       - key: APP_ENV
         value: production
+      - key: LOW_MEMORY_MODE
+        value: "1"
       - key: SECURITY_DB_PATH
         value: /app/storage/security.db
       - key: LOCAL_STORAGE_DIR

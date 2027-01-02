@@ -3,6 +3,7 @@
 import base64
 import multiprocessing
 import os
+import threading
 import time
 from concurrent.futures import ProcessPoolExecutor
 from typing import Literal
@@ -14,6 +15,7 @@ from eval.security_guards import UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from src.api.app import create_app
 from src.api.deps import get_container, require_perm
 from src.api.schemas import StrictModel
+from src.rag.lexical import is_low_memory_mode
 from src.security.iam import SecurityError
 from src.utils.config import AVAILABLE_MODELS, get_active_provider_and_model
 from src.utils.pdf_export import generate_analysis_report, generate_case_report
@@ -22,9 +24,11 @@ from .worker import execute
 
 app = create_app()
 container = Depends(get_container)
-# The graph uses a module-level retriever. Never run two graphs concurrently
-# in the same interpreter or share model selection with the original routes.
-pool = ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn"))
+# In LOW_MEMORY_MODE (<=512 MB hosts), run serially in-process under a lock to avoid
+# spawning a second Python interpreter alongside FastAPI.
+_LOW_MEMORY = is_low_memory_mode()
+_EXEC_LOCK = threading.Lock()
+pool = None if _LOW_MEMORY else ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn"))
 access = Depends(require_perm("analyze:run"))
 
 
@@ -97,16 +101,28 @@ def work(
     text = clean(raw) if mode != "connect" else ""
     other = clean(body.other) if mode in ("ask", "compare") else ""
     try:
-        result = pool.submit(
-            execute,
-            mode,
-            body.provider,
-            body.model,
-            text,
-            other,
-            body.language,
-            body.high,
-        ).result(timeout=270)
+        if _LOW_MEMORY:
+            with _EXEC_LOCK:
+                result = execute(
+                    mode,
+                    body.provider,
+                    body.model,
+                    text,
+                    other,
+                    body.language,
+                    body.high,
+                )
+        else:
+            result = pool.submit(
+                execute,
+                mode,
+                body.provider,
+                body.model,
+                text,
+                other,
+                body.language,
+                body.high,
+            ).result(timeout=270)
     except Exception as exc:
         raise SecurityError(
             "Processing failed. Check server dependencies and model availability.", 503

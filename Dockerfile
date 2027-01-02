@@ -21,16 +21,17 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH" \
     HOME=/home/thelaw \
+    HF_HOME=/home/thelaw/.cache/huggingface \
     PORT=8000 \
     SECURITY_DB_PATH=/app/storage/security.db \
     LOCAL_STORAGE_DIR=/app/storage/encrypted_docs
 
-# Patch OS base packages and create dedicated non-root user
+# Patch OS base packages and create dedicated non-root user (UID 1000 matches Hugging Face Spaces)
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
-    && groupadd --system --gid 10001 thelaw \
-    && useradd --system --uid 10001 --gid thelaw --create-home thelaw
+    && groupadd --system --gid 1000 thelaw \
+    && useradd --system --uid 1000 --gid thelaw --create-home thelaw
 
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
@@ -45,9 +46,10 @@ COPY --chown=thelaw:thelaw data/law_index/ ./data/law_index/
 COPY --chown=thelaw:thelaw streamlit_app.py ./streamlit_app.py
 COPY --chown=thelaw:thelaw .streamlit/ ./.streamlit/
 
-RUN mkdir -p /app/storage/encrypted_docs && chown -R thelaw:thelaw /app/storage /app/data
+RUN mkdir -p /app/storage/encrypted_docs /home/thelaw/.cache/huggingface \
+    && chown -R thelaw:thelaw /app/storage /app/data /home/thelaw
 
-USER 10001:10001
+USER 1000:1000
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

@@ -14,8 +14,7 @@ from pathlib import Path
 from typing import Optional
 from functools import lru_cache
 
-import torch
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+from src.rag.lexical import is_low_memory_mode
 
 logger = logging.getLogger(__name__)
 
@@ -101,6 +100,12 @@ class ClassifierPipeline:
             return
 
         path = Path(model_dir) if model_dir else self._model_dir
+        if is_low_memory_mode():
+            logger.info("LOW_MEMORY_MODE enabled; using heuristic fallback classifier.")
+            self._fallback_mode = True
+            self._loaded = True
+            return
+
         has_weights = path.exists() and (
             (path / "model.safetensors").exists() or (path / "pytorch_model.bin").exists()
         )
@@ -115,6 +120,9 @@ class ClassifierPipeline:
 
         logger.info(f"Loading clause classifier from {path}")
         try:
+            import torch
+            from transformers import AutoTokenizer, AutoModelForSequenceClassification
+
             self._tokenizer = AutoTokenizer.from_pretrained(str(path), local_files_only=True)  # nosec B615
             self._model = AutoModelForSequenceClassification.from_pretrained(str(path), local_files_only=True)  # nosec B615
             self._model.eval()
@@ -164,6 +172,8 @@ class ClassifierPipeline:
             padding=True,
             max_length=256,
         )
+
+        import torch
 
         with torch.inference_mode():
             outputs = self._model(**inputs)
@@ -235,6 +245,8 @@ class ClassifierPipeline:
                 }))
 
         if valid_texts:
+            import torch
+
             inputs = self._tokenizer(
                 valid_texts,
                 return_tensors="pt",

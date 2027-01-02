@@ -11,10 +11,9 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any, Tuple
 
 from langchain_core.documents import Document
-from langchain_community.vectorstores import FAISS
 
-from src.rag.embedder import EmbeddingPipeline
 from src.rag.law_corpus import load_all_documents, load_all_laws, LawSection
+from src.rag.lexical import LexicalIndex, is_low_memory_mode
 
 logger = logging.getLogger(__name__)
 
@@ -31,21 +30,35 @@ class LawIndexBuilder:
         embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2",
         index_dir: Optional[str] = None,
     ):
-        self.embedder = EmbeddingPipeline(model_name=embedding_model)
+        self._low_mem = is_low_memory_mode()
+        self.embedder = None
+        if not self._low_mem:
+            from src.rag.embedder import EmbeddingPipeline
+
+            self.embedder = EmbeddingPipeline(model_name=embedding_model)
         self.index_dir = Path(index_dir) if index_dir else LAW_INDEX_DIR
-        self._store: Optional[FAISS] = None
+        self._store = None
+        self._lexical: Optional[LexicalIndex] = None
         self._laws: Optional[List[LawSection]] = None
 
     @property
     def is_ready(self) -> bool:
+        if self._low_mem:
+            return self._lexical is not None and self._lexical.is_ready
         return self._store is not None
 
     def build_index(self, force_rebuild: bool = False) -> "LawIndexBuilder":
-        """Build or load the FAISS index for all law sections.
+        """Build or load the law index (lexical in LOW_MEMORY_MODE, else FAISS)."""
+        if self._low_mem:
+            logger.info("LOW_MEMORY_MODE enabled; building lexical law index from corpus.")
+            documents = load_all_documents()
+            if not documents:
+                raise RuntimeError("No law documents loaded. Check corpus files in data/legal_corpus/.")
+            self._lexical = LexicalIndex(documents)
+            self._laws = None
+            logger.info("Lexical law index ready with %d sections", self._lexical.count)
+            return self
 
-        If a saved index exists on disk and force_rebuild is False,
-        loads from disk. Otherwise, builds from the JSON corpus.
-        """
         index_file = self.index_dir / "index.faiss"
 
         if index_file.exists() and not force_rebuild:
@@ -60,6 +73,8 @@ class LawIndexBuilder:
 
         if not documents:
             raise RuntimeError("No law documents loaded. Check corpus files in data/legal_corpus/.")
+
+        from langchain_community.vectorstores import FAISS
 
         embeddings = self.embedder.get_langchain_embeddings()
         self._store = FAISS.from_documents(documents, embeddings)
@@ -83,6 +98,8 @@ class LawIndexBuilder:
         if not (load_path / "index.faiss").exists():
             raise FileNotFoundError(f"No law index at {load_path}. Run build_index() first.")
 
+        from langchain_community.vectorstores import FAISS
+
         embeddings = self.embedder.get_langchain_embeddings()
         self._store = FAISS.load_local(
             str(load_path), embeddings, allow_dangerous_deserialization=True
@@ -104,6 +121,9 @@ class LawIndexBuilder:
         """
         if not self.is_ready:
             self.build_index()
+
+        if self._low_mem:
+            return self._lexical.similarity_search_with_score(query, k=k)
 
         # Route through EmbeddingPipeline's bounded LRU query cache instead of re-embedding
         vec = self.embedder.embed_query(query)
@@ -179,6 +199,8 @@ class LawIndexBuilder:
         """Return index statistics without forcing a full corpus re-parse."""
         if self._laws is not None:
             count = len(self._laws)
+        elif self._lexical is not None:
+            count = self._lexical.count
         elif self._store is not None and hasattr(self._store, "index"):
             count = int(self._store.index.ntotal)
         else:
