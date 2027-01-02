@@ -115,6 +115,24 @@ legal/
 
 ## 🚀 Quick Start
 
+### Windows launcher
+
+Install the Python requirements as shown below. React also requires Node.js 22 and npm. From the repository root, use a separate terminal for each server.
+
+| Command | Starts |
+| --- | --- |
+| `run.bat app` | Streamlit at <http://127.0.0.1:8501> |
+| `run.bat api` | FastAPI adapter at <http://127.0.0.1:8000> |
+| `run.bat react` | React at <http://127.0.0.1:5173> |
+
+Start the adapter before opening React. The launcher runs npm ci if Vite is missing. Run run.bat without arguments for the menu. The mock and api-mock commands use the mock LLM. Embedding models still need to be available.
+
+See the [React setup guide](frontend/README.md) for shared keys, storage and frontend tests.
+
+If port 8000 is busy, set `THELAW_API_PORT` before launching the adapter and set `API_TARGET` to its address in `frontend/.env.local` before launching React.
+
+### Manual setup
+
 **1. Install dependencies**
 ```bash
 pip install -r requirements.txt

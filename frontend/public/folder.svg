@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 100"><defs><linearGradient id="f" x2=".25" y2="1"><stop stop-color="#7897b8"/><stop offset="1" stop-color="#39587d"/></linearGradient></defs><ellipse cx="66" cy="91" rx="50" ry="4" fill="#263a5d" opacity=".12"/>
+<path d="M17 34Q16 28 22 28L50 25L61 32L109 28Q114 28 114 35L111 85L24 89Z" fill="#273f62"/>
+<g stroke="#a5b3c2" fill="#fff"><rect x="38" y="14" width="62" height="65" rx="3" transform="rotate(11 69 46)"/><g transform="rotate(-8 60 40)"><path d="M32 70V10H80L92 22V70Z"/><path d="M80 10V22H92M41 31H82M41 37H82M41 43H66"/><path stroke="#c39c56" stroke-width="3" d="M41 22H61"/></g></g>
+<path d="M17 46Q16 40 23 40H57L65 46H112Q118 46 116 52L110 84Q109 90 103 90H30Q24 90 23 84Z" fill="url(#f)" stroke="#3b5679"/><path d="M20 42H56L64 48H114" stroke="#b2c8d9" fill="none"/><path fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M67 77V58M59 66L67 58L75 66"/>
+<path fill="#cd9f51" d="M111 4Q112 15 122 16Q113 17 111 28Q110 18 100 16Q110 15 111 4M17 11L19 17L25 19L19 21L17 27L15 21L9 19L15 17Z"/></svg>

@@ -1,5 +1,7 @@
 # ⚖️ Legal AI Assistant
 
+> The current workspace offers Streamlit and React with a FastAPI adapter. The walkthrough below describes the earlier Streamlit implementation. See the [React workspace guide](frontend/README.md) for current setup, API routes and feature parity.
+
 **Graph-orchestrated retrieval-augmented analysis of legal contracts — document ingestion, heuristic legal-document gating, RAG-grounded simplification, severity-rated risk analysis, and grounded Q&A, with optional encrypted S3 archival.**
 
 <p align="left">
@@ -4282,6 +4284,8 @@ That a user can upload a photograph of a contract and be told it is not a legal 
 ---
 
 # 34. Quick Start
+
+On Windows, run `run.bat app` for Streamlit. For React, run `run.bat api` and `run.bat react` in separate terminals from the repository root. See the [Windows launcher reference](README.md#windows-launcher) for ports and mock mode.
 
 Exactly as documented. No commands beyond those in `README.md` are invented here.
 
